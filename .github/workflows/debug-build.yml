@@ -23,6 +23,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: nefertiti-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   run:
     name: Build debug APK
