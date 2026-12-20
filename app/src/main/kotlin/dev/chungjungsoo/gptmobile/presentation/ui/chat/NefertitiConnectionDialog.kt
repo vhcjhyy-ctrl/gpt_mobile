@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -84,6 +85,7 @@ fun NefertitiConnectionDialog(onDismiss: () -> Unit) {
             }
         }
     }
+    val currentLiveCallJob by rememberUpdatedState(liveCallJob)
     val microphonePermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -96,14 +98,17 @@ fun NefertitiConnectionDialog(onDismiss: () -> Unit) {
 
     DisposableEffect(client) {
         onDispose {
-            liveCallJob?.cancel()
+            currentLiveCallJob?.cancel()
             client.close()
         }
     }
     var failure by remember { mutableStateOf(provisioningResult.exceptionOrNull()?.message) }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            liveCallJob?.cancel()
+            onDismiss()
+        },
         title = { Text("توصيل نفرتيتي") },
         text = {
             Column(
@@ -272,7 +277,10 @@ fun NefertitiConnectionDialog(onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("إغلاق") }
+            TextButton(onClick = {
+                liveCallJob?.cancel()
+                onDismiss()
+            }) { Text("إغلاق") }
         }
     )
 }
