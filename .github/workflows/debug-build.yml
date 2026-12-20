@@ -1,6 +1,10 @@
 name: Debug build APK
 
 on:
+  push:
+    branches:
+      - "nefertiti-branding"
+  workflow_dispatch:
   pull_request:
     branches:
       - "main"
@@ -17,7 +21,7 @@ on:
       - ".github/workflows/debug-build.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   run:
@@ -96,3 +100,37 @@ jobs:
         with:
           name: debug-apk
           path: ${{ github.workspace }}/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publish latest installable APK
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          apk="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$apk"
+          install_apk="$RUNNER_TEMP/NEFERTITI-AI.apk"
+          cp "$apk" "$install_apk"
+
+          # Keep one stable tag that always points to the newest successful build.
+          if gh api "repos/${GH_REPO}/git/ref/tags/latest-build" >/dev/null 2>&1; then
+            gh api --method PATCH "repos/${GH_REPO}/git/refs/tags/latest-build" \
+              -f sha="$GITHUB_SHA" -F force=true >/dev/null
+          else
+            gh api --method POST "repos/${GH_REPO}/git/refs" \
+              -f ref="refs/tags/latest-build" -f sha="$GITHUB_SHA" >/dev/null
+          fi
+
+          if gh release view latest-build >/dev/null 2>&1; then
+            gh release upload latest-build "$install_apk" --clobber
+          else
+            gh release create latest-build "$install_apk" \
+              --title "NEFERTITI AI — Latest Android APK" \
+              --notes "Automatically generated Android debug APK from the nefertiti-branding branch. This build is intended for testing. It is not a production-signed release."
+          fi
+
+          release_id="$(gh api "repos/${GH_REPO}/releases/tags/latest-build" --jq .id)"
+          gh api --method PATCH "repos/${GH_REPO}/releases/${release_id}" \
+            -f make_latest=true >/dev/null
