@@ -2,9 +2,9 @@
 
 <img width="200" height="200" style="display: block;" src="./images/logo.png">
 
-# GPT Mobile
+# NEFERTITI AI
 
-## Multi-provider AI chat and optional on-device agents for Android.
+## Android AI chat client branded for Nefertiti, based on the open-source GPT Mobile project.
 
 <p>
   <a href="https://mailchi.mp/kotlinweekly/kotlin-weekly-431"><img alt="Kotlin Weekly" src="https://img.shields.io/badge/Kotlin%20Weekly-%23431-blue"/></a>
@@ -19,7 +19,7 @@
 </div>
 
 
-## Screenshots
+> This fork retains the upstream GPT Mobile architecture and GPL-3.0 license. Upstream project: https://github.com/Taewan-P/gpt_mobile. The Nefertiti branding and integration work in this branch are custom changes.\n\n## Screenshots
 
 <div align="center">
 
