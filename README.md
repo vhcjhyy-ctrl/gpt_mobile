@@ -9,10 +9,10 @@
 <p>
   <a href="https://mailchi.mp/kotlinweekly/kotlin-weekly-431"><img alt="Kotlin Weekly" src="https://img.shields.io/badge/Kotlin%20Weekly-%23431-blue"/></a>
   <img alt="Android" src="https://img.shields.io/badge/Platform-Android-green.svg"/>
-  <img alt="GitHub Actions Workflow Status" src="https://img.shields.io/github/actions/workflow/status/Taewan-P/gpt_mobile/release-build.yml">
+  <img alt="GitHub Actions Workflow Status" src="https://img.shields.io/github/actions/workflow/status/vhcjhyy-ctrl/gpt_mobile/debug-build.yml?branch=nefertiti-branding&label=Android%20build">
   <a href="https://hosted.weblate.org/engage/gptmobile/"><img src="https://hosted.weblate.org/widget/gptmobile/gptmobile/svg-badge.svg" alt="Translation status" /></a>
-  <a href="https://github.com/Taewan-P/gpt_mobile/releases/"><img alt="GitHub Releases Total Downloads" src="https://img.shields.io/github/downloads/Taewan-P/gpt_mobile/total?label=Downloads&logo=github"/></a>
-  <a href="https://github.com/Taewan-P/gpt_mobile/releases/latest/"><img alt="GitHub Releases (latest by date)" src="https://img.shields.io/github/v/release/Taewan-P/gpt_mobile?color=black&label=Stable&logo=github"/></a>
+  <a href="https://github.com/vhcjhyy-ctrl/gpt_mobile/releases/"><img alt="GitHub Releases Total Downloads" src="https://img.shields.io/github/downloads/vhcjhyy-ctrl/gpt_mobile/latest-build/total?label=APK%20downloads&logo=github"/></a>
+  <a href="https://github.com/vhcjhyy-ctrl/gpt_mobile/releases/latest/"><img alt="GitHub Releases (latest by date)" src="https://img.shields.io/github/v/release/vhcjhyy-ctrl/gpt_mobile?color=black&label=Latest%20build&logo=github"/></a>
 </p>
 
 
@@ -64,17 +64,13 @@ See [Agent tools, privacy, and security](docs/agent-tools.md) and the [0.8.0 rel
 If you have any feature requests, please open an issue.
 
 
-## Downloads
+## Install NEFERTITI AI
 
-You can download the app from the following sites:
+[**Download the latest NEFERTITI AI Android APK**](https://github.com/vhcjhyy-ctrl/gpt_mobile/releases/latest/download/NEFERTITI-AI.apk)
 
-[<img height="80" alt="Get it on F-Droid" src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png"/>](https://f-droid.org/packages/dev.chungjungsoo.gptmobile)
-[<img height="80" alt='Get it on Google Play' src='https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png'/>](https://play.google.com/store/apps/details?id=dev.chungjungsoo.gptmobile&utm_source=github&utm_campaign=gh-readme)
-[<img height="80" alt='Get it on GitHub' src='https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png'/>](https://github.com/Taewan-P/gpt_mobile/releases)
+The download URL is permanent. GitHub Actions rebuilds the APK whenever the `nefertiti-branding` branch is updated and, after a successful build, replaces the APK attached to the `latest-build` release. You do not need a new link for future versions.
 
-Cross platform updates are supported. However, GitHub Releases will be the fastest track among the platforms since there is no verification/auditing process. (Probably 1 week difference?)
-
-
+These are debug builds intended for testing, not production-signed releases. The link will become available after the first successful automatic build.
 
 ## Contributions
 
