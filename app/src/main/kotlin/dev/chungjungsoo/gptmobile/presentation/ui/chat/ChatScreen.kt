@@ -255,8 +255,8 @@ fun ChatScreen(
                         chatViewModel.openChatContextSettings(selected.single())
                     } else {
                         isContextPlatformPickerOpen = true
-                    },
-                }
+                    }
+                },
                 onNefertitiConnectionClick = { isNefertitiConnectionDialogOpen = true }
             )
         }
