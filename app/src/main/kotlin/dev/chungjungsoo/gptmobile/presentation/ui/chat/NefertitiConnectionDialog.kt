@@ -57,6 +57,7 @@ fun NefertitiConnectionDialog(onDismiss: () -> Unit) {
     var callBusy by remember { mutableStateOf(false) }
     var callStatus by remember { mutableStateOf<String?>(null) }
     var liveCallJob by remember { mutableStateOf<Job?>(null) }
+    val scope = rememberCoroutineScope()
     val liveCallController = remember(context, client) { NefertitiLiveCallController(context, client) }
     val startLiveCall: () -> Unit = {
         val info = provisioningInfo
@@ -100,7 +101,6 @@ fun NefertitiConnectionDialog(onDismiss: () -> Unit) {
         }
     }
     var failure by remember { mutableStateOf(provisioningResult.exceptionOrNull()?.message) }
-    val scope = rememberCoroutineScope()
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -164,7 +164,7 @@ fun NefertitiConnectionDialog(onDismiss: () -> Unit) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 10.dp),
-                    enabled = !busy && provisioningInfo != null && draft.isNotBlank(),
+                    enabled = !busy && !callBusy && provisioningInfo != null && draft.isNotBlank(),
                     onClick = {
                         val submittedText = draft.trim()
                         val chatId = "android-${provisioningInfo?.deviceId.orEmpty()}"
@@ -220,7 +220,7 @@ fun NefertitiConnectionDialog(onDismiss: () -> Unit) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 14.dp),
-                    enabled = !busy && !liveBusy && provisioningInfo != null,
+                    enabled = !busy && !liveBusy && !callBusy && provisioningInfo != null,
                     onClick = {
                         liveBusy = true
                         liveStatus = "جارٍ التحقق من مصافحة WebSocket…"
@@ -249,7 +249,7 @@ fun NefertitiConnectionDialog(onDismiss: () -> Unit) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 10.dp),
-                    enabled = provisioningInfo != null && !liveBusy,
+                    enabled = provisioningInfo != null && !liveBusy && !busy,
                     onClick = {
                         if (callBusy) {
                             liveCallJob?.cancel()
