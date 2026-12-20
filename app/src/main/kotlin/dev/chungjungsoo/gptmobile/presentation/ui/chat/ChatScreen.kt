@@ -38,7 +38,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add\nimport androidx.compose.material.icons.filled.GraphicEq\nimport androidx.compose.material.icons.filled.Menu\nimport androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Stop
@@ -699,7 +699,7 @@ private fun ChatTopBar(
             IconButton(
                 onClick = onBackAction
             ) {
-                Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.go_back))
+                Icon(imageVector = Icons.Filled.Menu, contentDescription = stringResource(R.string.chats))
             }
         },
         actions = {
@@ -892,8 +892,9 @@ fun ChatInputBox(
                     onClick = { filePickerLauncher.launch("image/*") }
                 ) {
                     Icon(
-                        imageVector = ImageVector.vectorResource(R.drawable.ic_attach_file),
-                        contentDescription = stringResource(R.string.attach_file)
+                        imageVector = Icons.Filled.Add,
+                        contentDescription = stringResource(R.string.attach_file),
+                        tint = MaterialTheme.colorScheme.onSurface
                     )
                 }
                 BoundedDraftEditor(
@@ -916,6 +917,38 @@ fun ChatInputBox(
                         )
                     }
                 )
+                IconButton(
+                    enabled = chatEnabled,
+                    onClick = {
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.voice_input_pending),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Mic,
+                        contentDescription = stringResource(R.string.voice_input_pending),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(
+                    enabled = chatEnabled,
+                    onClick = {
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.live_voice_pending),
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.GraphicEq,
+                        contentDescription = stringResource(R.string.live_voice_pending),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
                 IconButton(
                     enabled = isRunning || (chatEnabled && sendButtonEnabled && hasQuestionText),
                     onClick = if (isRunning) {
