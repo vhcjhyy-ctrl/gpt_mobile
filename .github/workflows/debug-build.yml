@@ -24,7 +24,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: nefertiti-apk
+  group: nefertiti-apk-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
@@ -107,7 +107,7 @@ jobs:
           path: ${{ github.workspace }}/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Publish latest installable APK
-        if: github.ref == 'refs/heads/nefertiti-branding' || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'nefertiti-branding' && github.event.pull_request.head.repo.full_name == github.repository)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/nefertiti-branding'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
