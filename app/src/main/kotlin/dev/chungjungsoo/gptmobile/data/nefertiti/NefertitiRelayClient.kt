@@ -26,8 +26,8 @@ import java.security.KeyFactory
 import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.MessageDigest
-import java.security.Security
 import java.security.Signature
+import java.security.Provider
 import java.security.spec.PKCS8EncodedKeySpec
 import java.util.UUID
 import javax.crypto.Cipher
@@ -358,10 +358,10 @@ private class NefertitiDeviceIdentityStore(context: Context) {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, getOrCreateEncryptionKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
         val privateKeyBytes = cipher.doFinal(ciphertext)
-        val privateKey = KeyFactory.getInstance("Ed25519", providerName())
+        val privateKey = KeyFactory.getInstance("Ed25519", cryptoProvider())
             .generatePrivate(PKCS8EncodedKeySpec(privateKeyBytes))
 
-        val signature = Signature.getInstance("Ed25519", providerName())
+        val signature = Signature.getInstance("Ed25519", cryptoProvider())
         signature.initSign(privateKey)
         signature.update(text.toByteArray(StandardCharsets.UTF_8))
         return Base64.encodeToString(signature.sign(), Base64.NO_WRAP)
@@ -373,7 +373,7 @@ private class NefertitiDeviceIdentityStore(context: Context) {
             preferences.contains(KEY_PRIVATE_ENCRYPTED)
         if (complete) return
 
-        val generator = KeyPairGenerator.getInstance("Ed25519", providerName())
+        val generator = KeyPairGenerator.getInstance("Ed25519", cryptoProvider())
         val pair = generator.generateKeyPair()
         val rawPublic = SubjectPublicKeyInfo.getInstance(pair.public.encoded).publicKeyData.bytes
         require(rawPublic.size == 32) { "Ed25519 public key must be exactly 32 bytes." }
@@ -411,14 +411,9 @@ private class NefertitiDeviceIdentityStore(context: Context) {
         return generator.generateKey()
     }
 
-    private fun providerName(): String {
-        synchronized(PROVIDER_LOCK) {
-            if (Security.getProvider(BC_PROVIDER) == null) {
-                Security.addProvider(BouncyCastleProvider())
-            }
-        }
-        return BC_PROVIDER
-    }
+    // Use the bundled provider instance explicitly. Android already ships a reduced
+    // provider named "BC" on some versions, which must not shadow Ed25519.
+    private fun cryptoProvider(): Provider = BouncyCastleProvider()
 
     private fun ByteArray.toHex(): String = joinToString("") { byte ->
         (byte.toInt() and 0xff).toString(16).padStart(2, '0')
@@ -431,7 +426,5 @@ private class NefertitiDeviceIdentityStore(context: Context) {
         private const val ANDROID_KEY_ALIAS = "nefertiti_device_identity_aes"
         private const val GCM_IV_SIZE = 12
         private const val GCM_TAG_BITS = 128
-        private const val BC_PROVIDER = "BC"
-        private val PROVIDER_LOCK = Any()
     }
 }
