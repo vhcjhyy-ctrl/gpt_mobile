@@ -40,7 +40,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 
 /**
- * Device-side identity and signed transport for the Nefertiti Gateway v1.2 contract.
+ * Device-side identity and signed transport for the Nefertiti Gateway v1.3 contract.
  *
  * The Ed25519 private key is encrypted with an AES-GCM key held by Android Keystore.
  * Only the public key is intended to be shared with the operator for manual device registration.
@@ -302,6 +302,7 @@ class NefertitiLiveConnection internal constructor(
         require(requestId.isNotBlank())
         require(aseq >= 0)
         require(pcm16.isNotEmpty())
+        require(pcm16.size <= 32 * 1024) { "Raw PCM frame exceeds the contract's 32 KB frame limit." }
         val encoded = Base64.encodeToString(pcm16, Base64.NO_WRAP)
         require(encoded.length <= 48 * 1024) { "Encoded audio frame exceeds the contract's 48 KB data limit." }
         val event = buildJsonObject {
