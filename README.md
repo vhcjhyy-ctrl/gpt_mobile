@@ -72,6 +72,18 @@ The download URL is permanent. GitHub Actions rebuilds the APK whenever the `nef
 
 These are debug builds intended for testing, not production-signed releases. The link will become available after the first successful automatic build.
 
+## Connect to the Nefertiti engine
+
+1. Open the app, open a chat, then choose **Nefertiti connection** from the overflow menu.
+2. Copy the public registration information shown by the app: `device_id` and `public_key_base64`. Send it to the Nefertiti operator so the public key can be added to the Cloudflare D1 `devices` table with the `push` role and `enabled=1`.
+3. Never send or publish a private key. The app creates its Ed25519 identity on-device and encrypts the private key with Android Keystore.
+4. After the operator confirms registration and the Nefertiti worker is running, use **إرسال اختبار** to verify the signed text gateway. Use **اختبار WebSocket Relay** to verify the live channel handshake.
+5. Grant microphone permission and start the voice call to test PCM16 16 kHz mono audio over the relay.
+
+The live relay is used without `mode=assistant`; it forwards events to the connected Nefertiti engine. Text requests use `/v1/inbox` and signed status checks. Audio responses are buffered and played after `turn.end` rather than streamed while MP3 chunks arrive.
+
+The app-side integration follows the supplied Nefertiti connection contract v1.2. The operator must register each device manually; there is no public device-registration endpoint. Compatibility with the operator's Ed25519 test vector and end-to-end operation still need confirmation against the live service.
+
 ## Contributions
 
 Contributions are welcome! The contribution guideline is not yet available, but I will be happy to review it! 💯
