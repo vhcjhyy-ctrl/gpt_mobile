@@ -1,9 +1,13 @@
 package dev.chungjungsoo.gptmobile.presentation.ui.chat
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -29,18 +33,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import dev.chungjungsoo.gptmobile.data.nefertiti.NefertitiProvisioningInfo
+import dev.chungjungsoo.gptmobile.data.nefertiti.NefertitiLiveCallController
 import dev.chungjungsoo.gptmobile.data.nefertiti.NefertitiRelayClient
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 @Composable
 fun NefertitiConnectionDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val client = remember(context) { NefertitiRelayClient(context) }
-    DisposableEffect(client) {
-        onDispose { client.close() }
-    }
-
     val provisioningResult = remember(client) {
         runCatching { client.provisioningInfo() }
     }
@@ -51,6 +54,51 @@ fun NefertitiConnectionDialog(onDismiss: () -> Unit) {
     val transcript = remember(client) { mutableStateListOf<NefertitiRelayTranscriptEntry>() }
     var liveBusy by remember { mutableStateOf(false) }
     var liveStatus by remember { mutableStateOf<String?>(null) }
+    var callBusy by remember { mutableStateOf(false) }
+    var callStatus by remember { mutableStateOf<String?>(null) }
+    var liveCallJob by remember { mutableStateOf<Job?>(null) }
+    val liveCallController = remember(context, client) { NefertitiLiveCallController(context, client) }
+    val startLiveCall: () -> Unit = {
+        val info = provisioningInfo
+        if (info == null) {
+            callStatus = "أنشئ هوية الجهاز أولًا."
+        } else {
+            callBusy = true
+            callStatus = "جارٍ فتح القناة الحية…"
+            liveCallJob = scope.launch {
+                try {
+                    liveCallController.run(
+                        chatId = "android-${info.deviceId}",
+                        onTranscript = { isUser, text ->
+                            transcript.add(NefertitiRelayTranscriptEntry(isUser = isUser, text = text))
+                        },
+                        onStatus = { status -> callStatus = status }
+                    )
+                } catch (error: Exception) {
+                    callStatus = error.message ?: "انتهت المكالمة بسبب خطأ."
+                } finally {
+                    callBusy = false
+                    liveCallJob = null
+                }
+            }
+        }
+    }
+    val microphonePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            startLiveCall()
+        } else {
+            callStatus = "إذن الميكروفون مطلوب لاستخدام المكالمة الصوتية."
+        }
+    }
+
+    DisposableEffect(client) {
+        onDispose {
+            liveCallJob?.cancel()
+            client.close()
+        }
+    }
     var failure by remember { mutableStateOf(provisioningResult.exceptionOrNull()?.message) }
     val scope = rememberCoroutineScope()
 
@@ -194,6 +242,31 @@ fun NefertitiConnectionDialog(onDismiss: () -> Unit) {
                     Text(if (liveBusy) "جارٍ اختبار القناة…" else "اختبار WebSocket Relay")
                 }
                 liveStatus?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+                }
+
+                Button(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 10.dp),
+                    enabled = provisioningInfo != null && !liveBusy,
+                    onClick = {
+                        if (callBusy) {
+                            liveCallJob?.cancel()
+                            callStatus = "جارٍ إنهاء المكالمة…"
+                        } else if (
+                            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                            PackageManager.PERMISSION_GRANTED
+                        ) {
+                            startLiveCall()
+                        } else {
+                            microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        }
+                    }
+                ) {
+                    Text(if (callBusy) "إنهاء المكالمة" else "بدء مكالمة صوتية")
+                }
+                callStatus?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
                 }
             }
