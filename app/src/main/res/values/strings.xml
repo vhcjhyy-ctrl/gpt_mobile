@@ -129,7 +129,7 @@
     <string name="copy_code">Copy Code</string>
     <string name="code">Code</string>
     <string name="retry">Retry</string>
-    <string name="ask_a_question">Ask a question…</string>
+    <string name="ask_a_question">Ask Nefertiti…</string>
     <string name="show_more">Show more</string>
     <string name="show_less">Show less</string>
     <string name="large_text_editor">Large text, %1$d characters</string>
