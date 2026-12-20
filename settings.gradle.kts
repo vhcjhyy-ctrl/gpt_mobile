@@ -48,5 +48,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "GPTMobile"
+rootProject.name = "NEFERTITI AI"
 include(":app")
