@@ -868,8 +868,8 @@ fun ChatInputBox(
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
         shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shadowElevation = 2.dp
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shadowElevation = 1.dp
     ) {
         Column {
             thinkingEffortState?.let { state ->
@@ -963,16 +963,26 @@ fun ChatInputBox(
                         }
                     }
                 ) {
-                    if (isRunning) {
-                        Icon(
-                            imageVector = Icons.Filled.Stop,
-                            contentDescription = stringResource(R.string.cancel_active_runs)
-                        )
-                    } else {
-                        Icon(
-                            imageVector = ImageVector.vectorResource(id = R.drawable.ic_send),
-                            contentDescription = stringResource(R.string.send)
-                        )
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(MaterialTheme.colorScheme.primary),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (isRunning) {
+                            Icon(
+                                imageVector = Icons.Filled.Stop,
+                                contentDescription = stringResource(R.string.cancel_active_runs),
+                                tint = MaterialTheme.colorScheme.onPrimary
+                            )
+                        } else {
+                            Icon(
+                                imageVector = ImageVector.vectorResource(id = R.drawable.ic_send),
+                                contentDescription = stringResource(R.string.send),
+                                tint = MaterialTheme.colorScheme.onPrimary
+                            )
+                        }
                     }
                 }
             }
