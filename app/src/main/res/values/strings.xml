@@ -639,4 +639,6 @@
     <string name="chat_context_timeout">Compaction timed out. The transcript and last valid checkpoint were kept.</string>
     <string name="agent_run_timeout">The response timed out. Partial output was kept.</string>
     <string name="agent_run_save_failed">Could not save this reply.</string>
-    <string name="voice_input_pending">Voice input will be enabled after the Nefertiti voice contract is verified.</string>\n    <string name="live_voice_pending">Live voice will be enabled after the relay audio frames are verified.</string>\n</resources>
+    <string name="voice_input_pending">Voice input will be enabled after the Nefertiti voice contract is verified.</string>
+    <string name="live_voice_pending">Live voice will be enabled after the relay audio frames are verified.</string>
+</resources>
