@@ -22,13 +22,8 @@ import io.ktor.websocket.close
 import io.ktor.websocket.readText
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
-import java.security.KeyFactory
-import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.MessageDigest
-import java.security.Signature
-import java.security.Provider
-import java.security.spec.PKCS8EncodedKeySpec
 import java.util.UUID
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -43,8 +38,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
-import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo
-import org.bouncycastle.jce.provider.BouncyCastleProvider
 
 /**
  * Device-side identity and signed transport for the Nefertiti Gateway v1.2 contract.
@@ -258,6 +251,45 @@ data class NefertitiTextResult(
 class NefertitiGatewayException(message: String, cause: Throwable? = null) :
     IllegalStateException(message, cause)
 
+/** Shared Ed25519 implementation used by device identity and its known-answer test. */
+internal object NefertitiEd25519 {
+    private fun provider() = org.bouncycastle.jce.provider.BouncyCastleProvider()
+
+    fun generateKeyPair(): java.security.KeyPair =
+        java.security.KeyPairGenerator.getInstance("Ed25519", provider()).generateKeyPair()
+
+    fun rawPublicKey(encodedPublicKey: ByteArray): ByteArray {
+        val raw = org.bouncycastle.asn1.x509.SubjectPublicKeyInfo
+            .getInstance(encodedPublicKey)
+            .publicKeyData.bytes
+        require(raw.size == 32) { "Ed25519 public key must be exactly 32 bytes." }
+        return raw
+    }
+
+    fun signPkcs8(privateKeyPkcs8: ByteArray, message: ByteArray): ByteArray {
+        val privateKey = java.security.KeyFactory.getInstance("Ed25519", provider())
+            .generatePrivate(java.security.spec.PKCS8EncodedKeySpec(privateKeyPkcs8))
+        val signer = java.security.Signature.getInstance("Ed25519", provider())
+        signer.initSign(privateKey)
+        signer.update(message)
+        return signer.sign()
+    }
+
+    fun verifyRawPublicKey(rawPublicKey: ByteArray, message: ByteArray, signatureBytes: ByteArray): Boolean {
+        require(rawPublicKey.size == 32) { "Ed25519 public key must be exactly 32 bytes." }
+        val algorithm = org.bouncycastle.asn1.x509.AlgorithmIdentifier(
+            org.bouncycastle.asn1.edec.EdECObjectIdentifiers.id_Ed25519
+        )
+        val encoded = org.bouncycastle.asn1.x509.SubjectPublicKeyInfo(algorithm, rawPublicKey).encoded
+        val publicKey = java.security.KeyFactory.getInstance("Ed25519", provider())
+            .generatePublic(java.security.spec.X509EncodedKeySpec(encoded))
+        val verifier = java.security.Signature.getInstance("Ed25519", provider())
+        verifier.initVerify(publicKey)
+        verifier.update(message)
+        return verifier.verify(signatureBytes)
+    }
+}
+
 /**
  * A verified relay WebSocket. The caller supplies PCM16 mono 16 kHz frames and
  * handles returned JSON events. Each audio utterance has its own request_id.
@@ -358,13 +390,11 @@ private class NefertitiDeviceIdentityStore(context: Context) {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, getOrCreateEncryptionKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
         val privateKeyBytes = cipher.doFinal(ciphertext)
-        val privateKey = KeyFactory.getInstance("Ed25519", cryptoProvider())
-            .generatePrivate(PKCS8EncodedKeySpec(privateKeyBytes))
-
-        val signature = Signature.getInstance("Ed25519", cryptoProvider())
-        signature.initSign(privateKey)
-        signature.update(text.toByteArray(StandardCharsets.UTF_8))
-        return Base64.encodeToString(signature.sign(), Base64.NO_WRAP)
+        val signature = NefertitiEd25519.signPkcs8(
+            privateKeyBytes,
+            text.toByteArray(StandardCharsets.UTF_8)
+        )
+        return Base64.encodeToString(signature, Base64.NO_WRAP)
     }
 
     private fun ensureIdentity() {
@@ -373,10 +403,8 @@ private class NefertitiDeviceIdentityStore(context: Context) {
             preferences.contains(KEY_PRIVATE_ENCRYPTED)
         if (complete) return
 
-        val generator = KeyPairGenerator.getInstance("Ed25519", cryptoProvider())
-        val pair = generator.generateKeyPair()
-        val rawPublic = SubjectPublicKeyInfo.getInstance(pair.public.encoded).publicKeyData.bytes
-        require(rawPublic.size == 32) { "Ed25519 public key must be exactly 32 bytes." }
+        val pair = NefertitiEd25519.generateKeyPair()
+        val rawPublic = NefertitiEd25519.rawPublicKey(pair.public.encoded)
 
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateEncryptionKey())
@@ -410,10 +438,6 @@ private class NefertitiDeviceIdentityStore(context: Context) {
         )
         return generator.generateKey()
     }
-
-    // Use the bundled provider instance explicitly. Android already ships a reduced
-    // provider named "BC" on some versions, which must not shadow Ed25519.
-    private fun cryptoProvider(): Provider = BouncyCastleProvider()
 
     private fun ByteArray.toHex(): String = joinToString("") { byte ->
         (byte.toInt() and 0xff).toString(16).padStart(2, '0')
