@@ -80,9 +80,9 @@ These are debug builds intended for testing, not production-signed releases. The
 4. After the operator confirms registration and the Nefertiti worker is running, use **إرسال اختبار** to verify the signed text gateway. Use **اختبار WebSocket Relay** to verify the live channel handshake.
 5. Grant microphone permission and start the voice call to test PCM16 16 kHz mono audio over the relay.
 
-The live relay is used without `mode=assistant`; it forwards events to the connected Nefertiti engine. Text requests use `/v1/inbox` and signed status checks. Audio responses are buffered and played after `turn.end` rather than streamed while MP3 chunks arrive.
+The live relay is used without `mode=assistant`; it forwards events to the connected Nefertiti engine. Text requests use `/v1/inbox` and signed status checks. MP3 frames are reordered by `aseq` and appended to a growing media source; playback begins with the first contiguous `audio.down` frame and continues as later frames arrive.
 
-The app-side integration follows the supplied Nefertiti connection contract v1.2. The operator must register each device manually; there is no public device-registration endpoint. Compatibility with the operator's Ed25519 test vector and end-to-end operation still need confirmation against the live service.
+The app-side integration follows the supplied Nefertiti connection contract v1.3, including the known-answer Ed25519 signature test vector and ordered, progressive MP3 playback beginning at the first `audio.down` frame. The operator must register each device manually; there is no public device-registration endpoint. Compatibility with the operator's Ed25519 test vector and end-to-end operation still need confirmation against the live service.
 
 ## Contributions
 
