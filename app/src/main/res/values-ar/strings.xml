@@ -164,4 +164,6 @@
     <string name="gemini_safety_block_only_high">حظر العالي فقط</string>
     <string name="gemini_safety_block_medium_and_above">حظر المتوسط وما فوق</string>
     <string name="gemini_safety_block_low_and_above">حظر المنخفض وما فوق</string>
-    <string name="voice_input_pending">الإملاء الصوتي قيد استكمال الربط مع نفرتيتي.</string>\n    <string name="live_voice_pending">المكالمة الحية ستُفعّل بعد اعتماد عينات بروتوكول الصوت.</string>\n</resources>
+    <string name="voice_input_pending">الإملاء الصوتي قيد استكمال الربط مع نفرتيتي.</string>
+    <string name="live_voice_pending">المكالمة الحية ستُفعّل بعد اعتماد عينات بروتوكول الصوت.</string>
+</resources>
