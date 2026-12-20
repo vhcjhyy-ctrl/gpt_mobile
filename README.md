@@ -1,6 +1,6 @@
 <div align="center">
 
-<img width="200" height="200" style="display: block;" src="./images/logo.png">
+<img width="200" height="200" style="display: block;" src="./images/nefertiti-logo.svg">
 
 # NEFERTITI AI
 
@@ -19,7 +19,9 @@
 </div>
 
 
-> This fork retains the upstream GPT Mobile architecture and GPL-3.0 license. Upstream project: https://github.com/Taewan-P/gpt_mobile. The Nefertiti branding and integration work in this branch are custom changes.\n\n## Screenshots
+> This fork retains the upstream GPT Mobile architecture and GPL-3.0 license. Upstream project: https://github.com/Taewan-P/gpt_mobile. The Nefertiti branding and integration work in this branch are custom changes.
+
+## Screenshots
 
 <div align="center">
 
