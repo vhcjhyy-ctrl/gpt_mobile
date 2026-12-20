@@ -234,6 +234,11 @@ class NefertitiLiveCallController(
                 if (appended && !turn.started) {
                     turn.started = true
                     startStreamingPlayback(id, turn.source, onStatus)
+                    publishStatus(onStatus, "بدأ تشغيل صوت نفرتيتي أثناء وصول الإطارات.")
+                }
+                if (appended && !turn.started) {
+                    turn.started = true
+                    startStreamingPlayback(id, turn.source, onStatus)
                 }
             }
             "turn.end" -> {
@@ -388,12 +393,13 @@ class NefertitiLiveCallController(
 
         fun accept(sequence: Int, bytes: ByteArray): Boolean {
             if (sequence < nextSequence || pending.containsKey(sequence)) return false
+            if (sequence - nextSequence > MAX_SEQUENCE_GAP || pending.size >= MAX_PENDING_FRAMES) return false
             pending[sequence] = bytes
+            totalBytes += bytes.size
             var appendedAny = false
             while (true) {
                 val next = pending.remove(nextSequence) ?: break
                 source.append(next)
-                totalBytes += next.size
                 nextSequence += 1
                 appendedAny = true
             }
@@ -488,5 +494,7 @@ class NefertitiLiveCallController(
         private const val END_SILENCE_FRAMES = 8
         private const val MAX_AUDIO_FRAME_BYTES = 32 * 1024
         private const val MAX_TURN_AUDIO_BYTES = 12 * 1024 * 1024
+        private const val MAX_PENDING_FRAMES = 64
+        private const val MAX_SEQUENCE_GAP = 64
     }
 }
