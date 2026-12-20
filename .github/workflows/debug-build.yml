@@ -24,7 +24,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: nefertiti-apk-${{ github.ref }}
+  group: nefertiti-apk
   cancel-in-progress: true
 
 jobs:
@@ -35,6 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
       - name: Validate Gradle wrapper
@@ -106,10 +107,11 @@ jobs:
           path: ${{ github.workspace }}/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Publish latest installable APK
-        if: github.event_name == 'push'
+        if: github.ref == 'refs/heads/nefertiti-branding' || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'nefertiti-branding' && github.event.pull_request.head.repo.full_name == github.repository)
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
 
@@ -121,7 +123,7 @@ jobs:
           # Keep one stable tag that always points to the newest successful build.
           if gh api "repos/${GH_REPO}/git/ref/tags/latest-build" >/dev/null 2>&1; then
             gh api --method PATCH "repos/${GH_REPO}/git/refs/tags/latest-build" \
-              -f sha="$GITHUB_SHA" -F force=true >/dev/null
+              -f sha="${SOURCE_SHA}" -F force=true >/dev/null
           else
             gh api --method POST "repos/${GH_REPO}/git/refs" \
               -f ref="refs/tags/latest-build" -f sha="$GITHUB_SHA" >/dev/null
