@@ -15,6 +15,7 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.sqrt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
@@ -75,7 +76,7 @@ class NefertitiLiveCallController(
 
         try {
             recorder.startRecording()
-            onStatus("اتصلت القناة الحية. تحدث الآن؛ تُرسل الجملة بعد توقف قصير.")
+            publishStatus(onStatus, "اتصلت القناة الحية. تحدث الآن؛ تُرسل الجملة بعد توقف قصير.")
             coroutineScope {
                 val receiverJob = launch {
                     while (isActive) {
@@ -104,8 +105,10 @@ class NefertitiLiveCallController(
                 try {
                     awaitCancellation()
                 } finally {
-                    microphoneJob.cancelAndJoin()
-                    receiverJob.cancelAndJoin()
+                    withContext(NonCancellable) {
+                        microphoneJob.cancelAndJoin()
+                        receiverJob.cancelAndJoin()
+                    }
                 }
             }
         } finally {
@@ -168,7 +171,7 @@ class NefertitiLiveCallController(
                         sequence = 0
                         silentFrames = 0
                         preRoll.clear()
-                        onStatus("أُرسلت الجملة. أنتظر رد نفرتيتي…")
+                        publishStatus(onStatus, "أُرسلت الجملة. أنتظر رد نفرتيتي…")
                     }
                 }
             }
@@ -187,18 +190,18 @@ class NefertitiLiveCallController(
         val requestId = event.string("request_id")
         when (type) {
             "asr.final" -> event.string("text")?.takeIf { it.isNotBlank() }?.let {
-                onTranscript(true, it)
+                publishTranscript(onTranscript, true, it)
             }
             "text.delta" -> {
                 requestId?.let { awaitingResponseId.set(it) }
                 event.string("delta")?.takeIf { it.isNotBlank() }?.let {
-                    onStatus("نفرتيتي تكتب: $it")
+                    publishStatus(onStatus, "نفرتيتي تكتب: $it")
                 }
             }
             "text.done" -> {
                 requestId?.let { awaitingResponseId.set(it) }
                 event.string("text")?.takeIf { it.isNotBlank() }?.let {
-                    onTranscript(false, it)
+                    publishTranscript(onTranscript, false, it)
                 }
             }
             "tts.start" -> requestId?.let { awaitingResponseId.set(it) }
@@ -210,14 +213,14 @@ class NefertitiLiveCallController(
                 val audio = try {
                     Base64.decode(encoded, Base64.DEFAULT)
                 } catch (_: IllegalArgumentException) {
-                    onStatus("وصل إطار صوت غير صالح من القناة الحية.")
+                    publishStatus(onStatus, "وصل إطار صوت غير صالح من القناة الحية.")
                     return
                 }
                 val total = (receivedAudioSizes[id] ?: 0) + audio.size
                 if (total > MAX_TURN_AUDIO_BYTES) {
                     receivedAudio.remove(id)
                     receivedAudioSizes.remove(id)
-                    onStatus("تجاوز رد الصوت الحد الآمن لحجم التخزين المؤقت.")
+                    publishStatus(onStatus, "تجاوز رد الصوت الحد الآمن لحجم التخزين المؤقت.")
                     return
                 }
                 receivedAudio.getOrPut(id) { TreeMap() }[sequence] = audio
@@ -233,7 +236,7 @@ class NefertitiLiveCallController(
                     chunks.values.forEach(joined::write)
                     playMp3(id, joined.toByteArray())
                 } else {
-                    onStatus("اكتمل رد نفرتيتي دون إطار صوت.")
+                    publishStatus(onStatus, "اكتمل رد نفرتيتي دون إطار صوت.")
                 }
             }
             "turn.aborted" -> {
@@ -243,24 +246,28 @@ class NefertitiLiveCallController(
                     receivedAudioSizes.remove(id)
                 }
                 stopPlayback()
-                onStatus("تم إيقاف الرد بناءً على المقاطعة.")
+                publishStatus(onStatus, "تم إيقاف الرد بناءً على المقاطعة.")
             }
-            "error" -> onStatus(
+            "error" -> publishStatus(
+                onStatus,
                 event.string("code") ?: event.string("message") ?: "أرسل الخادم خطأ في القناة الحية."
             )
             "ready" -> Unit
-            "peer.joined" -> onStatus("انضم محرك نفرتيتي إلى القناة.")
-            "peer.left" -> onStatus("غادر محرك نفرتيتي القناة.")
+            "peer.joined" -> publishStatus(onStatus, "انضم محرك نفرتيتي إلى القناة.")
+            "peer.left" -> publishStatus(onStatus, "غادر محرك نفرتيتي القناة.")
         }
     }
 
     private suspend fun playMp3(requestId: String, bytes: ByteArray) {
         if (bytes.isEmpty()) return
+        val safeId = requestId.filter { it.isLetterOrDigit() || it == '-' || it == '_' }
+        val file = withContext(Dispatchers.IO) {
+            File(appContext.cacheDir, "nefertiti-$safeId.mp3").also { output ->
+                FileOutputStream(output).use { it.write(bytes) }
+            }
+        }
         withContext(Dispatchers.Main.immediate) {
             stopPlaybackOnMain()
-            val safeId = requestId.filter { it.isLetterOrDigit() || it == '-' || it == '_' }
-            val file = File(appContext.cacheDir, "nefertiti-$safeId.mp3")
-            FileOutputStream(file).use { it.write(bytes) }
             val player = MediaPlayer()
             mediaPlayer = player
             playingFile = file
@@ -292,7 +299,7 @@ class NefertitiLiveCallController(
     }
 
     private suspend fun stopPlayback() {
-        withContext(Dispatchers.Main.immediate) { stopPlaybackOnMain() }
+        withContext(NonCancellable + Dispatchers.Main.immediate) { stopPlaybackOnMain() }
     }
 
     private fun stopPlaybackOnMain() {
@@ -306,6 +313,18 @@ class NefertitiLiveCallController(
         mediaPlayer = null
         playingFile?.delete()
         playingFile = null
+    }
+
+    private suspend fun publishStatus(onStatus: (String) -> Unit, value: String) {
+        withContext(Dispatchers.Main.immediate) { onStatus(value) }
+    }
+
+    private suspend fun publishTranscript(
+        onTranscript: (Boolean, String) -> Unit,
+        isUser: Boolean,
+        value: String
+    ) {
+        withContext(Dispatchers.Main.immediate) { onTranscript(isUser, value) }
     }
 
     private fun calculateRms(pcm16: ByteArray): Double {
