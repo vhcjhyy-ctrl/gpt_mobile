@@ -148,6 +148,7 @@ fun ChatScreen(
     val chatContextState by chatViewModel.chatContextState.collectAsStateWithLifecycle()
     val isContextBusy by chatViewModel.isContextBusy.collectAsStateWithLifecycle()
     var isContextPlatformPickerOpen by rememberSaveable { mutableStateOf(false) }
+    var isNefertitiConnectionDialogOpen by rememberSaveable { mutableStateOf(false) }
     val messageEditSession by chatViewModel.messageEditSession.collectAsStateWithLifecycle()
     val isSelectTextSheetOpen by chatViewModel.isSelectTextSheetOpen.collectAsStateWithLifecycle()
     val selectedAttachments by chatViewModel.selectedAttachments.collectAsStateWithLifecycle()
@@ -254,8 +255,9 @@ fun ChatScreen(
                         chatViewModel.openChatContextSettings(selected.single())
                     } else {
                         isContextPlatformPickerOpen = true
-                    }
+                    },
                 }
+                onNefertitiConnectionClick = { isNefertitiConnectionDialogOpen = true }
             )
         }
     ) { innerPadding ->
@@ -371,6 +373,10 @@ fun ChatScreen(
                     focusManager.clearFocus()
                 }
             }
+        }
+
+        if (isNefertitiConnectionDialogOpen) {
+            NefertitiConnectionDialog(onDismiss = { isNefertitiConnectionDialogOpen = false })
         }
 
         if (isChatTitleDialogOpen) {
@@ -692,7 +698,8 @@ private fun ChatTopBar(
     onChatTitleItemClick: () -> Unit,
     onChatModelItemClick: () -> Unit,
     onExportChatItemClick: () -> Unit,
-    onChatContextItemClick: () -> Unit
+    onChatContextItemClick: () -> Unit,
+    onNefertitiConnectionClick: () -> Unit = {}
 ) {
     var isDropDownMenuExpanded by remember { mutableStateOf(false) }
 
@@ -730,7 +737,8 @@ private fun ChatTopBar(
                     isDropDownMenuExpanded = false
                 },
                 onExportChatItemClick = onExportChatItemClick,
-                onChatContextItemClick = onChatContextItemClick
+                onChatContextItemClick = onChatContextItemClick,
+                onNefertitiConnectionClick = onNefertitiConnectionClick
             )
         },
         scrollBehavior = scrollBehavior
@@ -744,13 +752,21 @@ fun ChatDropdownMenu(
     onDismissRequest: () -> Unit,
     onChatTitleItemClick: () -> Unit,
     onExportChatItemClick: () -> Unit,
-    onChatContextItemClick: () -> Unit = {}
+    onChatContextItemClick: () -> Unit = {},
+    onNefertitiConnectionClick: () -> Unit = {}
 ) {
     DropdownMenu(
         modifier = Modifier.wrapContentSize(),
         expanded = isDropdownMenuExpanded,
         onDismissRequest = onDismissRequest
     ) {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.nefertiti_connection)) },
+            onClick = {
+                onNefertitiConnectionClick()
+                onDismissRequest()
+            }
+        )
         DropdownMenuItem(
             text = { Text(stringResource(R.string.chat_context_title)) },
             onClick = {
