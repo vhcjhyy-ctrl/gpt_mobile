@@ -270,6 +270,8 @@ class ChatViewModel @Inject constructor(
                         )
                     }
                 }
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Exception) {
                 val notice = error.message?.takeIf { it.isNotBlank() } ?: "تعذر حفظ الرسالة الصوتية."
                 val saved = persisted
