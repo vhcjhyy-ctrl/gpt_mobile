@@ -74,15 +74,17 @@ These are debug builds intended for testing, not production-signed releases. The
 
 ## Connect to the Nefertiti engine
 
-1. Open the app, open a chat, then choose **Nefertiti connection** from the overflow menu.
+1. Open the app, open a chat, then choose **Nefertiti connection** from the overflow menu or tap the voice-message shortcut in the composer.
 2. Copy the public registration information shown by the app: `device_id` and `public_key_base64`. Send it to the Nefertiti operator so the public key can be added to the Cloudflare D1 `devices` table with the `push` role and `enabled=1`.
 3. Never send or publish a private key. The app creates its Ed25519 identity on-device and encrypts the private key with Android Keystore.
-4. After the operator confirms registration and the Nefertiti worker is running, use **إرسال اختبار** to verify the signed text gateway. Use **اختبار WebSocket Relay** to verify the live channel handshake.
-5. Grant microphone permission and start the voice call to test PCM16 16 kHz mono audio over the relay.
+4. After the operator confirms registration and the Nefertiti worker and engine peer are running, grant microphone permission.
+5. Tap **تسجيل رسالة صوتية**, speak, then tap **إيقاف التسجيل وإرسال**. The recording is sent as ordered PCM16 little-endian mono 16 kHz frames over the signed WebSocket relay. The capture is capped at 90 seconds.
 
-To use Nefertiti from the main chat composer, open **Nefertiti connection** and activate **تفعيل نفرتيتي في المحادثة الرئيسية**. This routes new text sends through the signed gateway and stores the user message, assistant reply, and run status in the normal chat history. The current main-chat gateway route requires exactly one selected platform and does not accept attachments yet; turn the mode off to return to the selected model provider. The composer shows a status label while this mode is active.
+The voice-message flow is one-shot rather than a continuous full-duplex call: the microphone is released before the relay connection is opened. The app shows the speech-recognition transcript and assistant text reply; MP3 response frames are reordered by `aseq` and played progressively as they arrive. The recognized user transcript and assistant text reply are saved in the current chat history. The raw microphone recording is sent to the relay but is not retained as a local audio attachment.
 
-The live relay is used without `mode=assistant`; it forwards events to the connected Nefertiti engine. Text requests use `/v1/inbox` and signed status checks. MP3 frames are reordered by `aseq` and appended to a growing media source; playback begins with the first contiguous `audio.down` frame and continues as later frames arrive.
+The optional main-chat text mode is still available from **Nefertiti connection**. It routes new text sends through the signed gateway and stores the user message, assistant reply, and run status in the normal chat history. That text route requires exactly one selected platform and does not support attachments yet; turn the mode off to return to the selected model provider.
+
+The relay runs without `mode=assistant` and forwards events to the connected Nefertiti engine. The app-side integration follows the supplied Nefertiti connection contract v1.3, including the published Ed25519 known-answer signature test vector. The operator must register each device manually; there is no public device-registration endpoint. Live operation and MediaPlayer compatibility still require testing against the registered service on a physical Android device.
 
 The app-side integration follows the supplied Nefertiti connection contract v1.3, including the known-answer Ed25519 signature test vector and ordered, progressive MP3 playback beginning at the first `audio.down` frame. The operator must register each device manually; there is no public device-registration endpoint. Compatibility with the operator's Ed25519 test vector and end-to-end operation still need confirmation against the live service.
 
