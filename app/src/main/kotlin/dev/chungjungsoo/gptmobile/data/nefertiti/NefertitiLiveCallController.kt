@@ -11,7 +11,6 @@ import android.media.MediaRecorder
 import java.io.ByteArrayOutputStream
 import android.util.Base64
 import java.io.IOException
-import java.util.ArrayDeque
 import java.util.TreeMap
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
@@ -20,11 +19,6 @@ import kotlin.concurrent.withLock
 import kotlin.math.sqrt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonObject
@@ -32,11 +26,11 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * Foreground, dialog-scoped voice loop for the Nefertiti v1.3 relay protocol.
+ * One-shot voice-message transport for the Nefertiti v1.3 relay protocol.
  *
- * Incoming MP3 frames are reordered by aseq and appended to a growing MediaDataSource.
- * MediaPlayer starts as soon as the first contiguous audio.down frame is available; it
- * does not wait for turn.end. The microphone is never kept running in the background.
+ * The user records first; the controller releases the microphone, sends ordered PCM16 frames,
+ * and receives the transcript and one assistant response. Incoming MP3 frames are reordered
+ * by aseq and played progressively as they arrive.
  */
 class NefertitiLiveCallController(
     context: Context,
@@ -188,153 +182,6 @@ class NefertitiLiveCallController(
         stopPlaybackOnMain()
         audioStreams.values.forEach { it.finish() }
         audioStreams.clear()
-    }
-
-    suspend fun run(
-        chatId: String,
-        onTranscript: (isUser: Boolean, text: String) -> Unit,
-        onStatus: (String) -> Unit
-    ) {
-        if (appContext.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            throw NefertitiGatewayException("Microphone permission is required for a live voice session.")
-        }
-        val connection = client.connectLive(chatId)
-
-        val minimumBuffer = AudioRecord.getMinBufferSize(
-            SAMPLE_RATE,
-            AudioFormat.CHANNEL_IN_MONO,
-            AudioFormat.ENCODING_PCM_16BIT
-        )
-        if (minimumBuffer <= 0) {
-            connection.close()
-            throw NefertitiGatewayException("This device cannot initialize 16 kHz mono audio capture.")
-        }
-
-        val recorder = try {
-            AudioRecord(
-                MediaRecorder.AudioSource.VOICE_RECOGNITION,
-                SAMPLE_RATE,
-                AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT,
-                maxOf(minimumBuffer, FRAME_BYTES * 4)
-            )
-        } catch (error: SecurityException) {
-            connection.close()
-            throw NefertitiGatewayException("Microphone permission was revoked before capture started.", error)
-        }
-        if (recorder.state != AudioRecord.STATE_INITIALIZED) {
-            recorder.release()
-            connection.close()
-            throw NefertitiGatewayException("Microphone initialization failed.")
-        }
-
-        val awaitingResponseId = AtomicReference<String?>(null)
-        try {
-            try {
-                recorder.startRecording()
-            } catch (error: SecurityException) {
-                throw NefertitiGatewayException("Microphone permission is no longer available.", error)
-            }
-            publishStatus(onStatus, "اتصلت القناة الحية. تحدث الآن؛ تُرسل الجملة بعد توقف قصير.")
-            coroutineScope {
-                val receiverJob = launch {
-                    while (isActive) {
-                        val event = connection.receiveEvent()
-                            ?: throw NefertitiGatewayException("The live WebSocket was closed.")
-                        handleEvent(
-                            event = event,
-                            awaitingResponseId = awaitingResponseId,
-                            onTranscript = onTranscript,
-                            onStatus = onStatus
-                        )
-                    }
-                }
-
-                val microphoneJob = launch(Dispatchers.IO) {
-                    captureUtterances(
-                        recorder = recorder,
-                        connection = connection,
-                        awaitingResponseId = awaitingResponseId,
-                        onStatus = onStatus
-                    )
-                }
-
-                try {
-                    awaitCancellation()
-                } finally {
-                    withContext(NonCancellable) {
-                        microphoneJob.cancelAndJoin()
-                        receiverJob.cancelAndJoin()
-                    }
-                }
-            }
-        } finally {
-            runCatching { recorder.stop() }
-            recorder.release()
-            runCatching { connection.close() }
-            stopPlayback()
-            audioStreams.values.forEach { it.finish() }
-            audioStreams.clear()
-        }
-    }
-
-    private suspend fun captureUtterances(
-        recorder: AudioRecord,
-        connection: NefertitiLiveConnection,
-        awaitingResponseId: AtomicReference<String?>,
-        onStatus: (String) -> Unit
-    ) {
-        val preRoll = ArrayDeque<ByteArray>()
-        var activeRequestId: String? = null
-        var sequence = 0
-        var silentFrames = 0
-        val frame = ByteArray(FRAME_BYTES)
-
-        while (kotlin.coroutines.coroutineContext.isActive) {
-            val read = recorder.read(frame, 0, frame.size, AudioRecord.READ_BLOCKING)
-            if (read < 0) {
-                throw NefertitiGatewayException("Microphone read failed (code $read).")
-            }
-            if (read == 0) continue
-            val pcm = frame.copyOf(read)
-            val isSpeech = calculateRms(pcm) >= SPEECH_THRESHOLD
-
-            if (activeRequestId == null && isSpeech) {
-                awaitingResponseId.getAndSet(null)?.let { previousRequest ->
-                    stopPlayback(previousRequest)
-                    connection.interrupt(previousRequest, "user_spoke")
-                } ?: stopPlayback()
-
-                val requestId = "u-" + UUID.randomUUID().toString()
-                activeRequestId = requestId
-                sequence = 0
-                silentFrames = 0
-                while (preRoll.isNotEmpty()) {
-                    connection.sendPcm16Frame(requestId, sequence++, preRoll.removeFirst())
-                }
-                connection.sendPcm16Frame(requestId, sequence++, pcm)
-            } else if (activeRequestId == null) {
-                preRoll.addLast(pcm)
-                while (preRoll.size > PRE_ROLL_FRAMES) preRoll.removeFirst()
-            } else {
-                val requestId = activeRequestId
-                connection.sendPcm16Frame(requestId, sequence++, pcm)
-                if (isSpeech) {
-                    silentFrames = 0
-                } else {
-                    silentFrames += 1
-                    if (silentFrames >= END_SILENCE_FRAMES) {
-                        connection.endAudio(requestId)
-                        awaitingResponseId.set(requestId)
-                        activeRequestId = null
-                        sequence = 0
-                        silentFrames = 0
-                        preRoll.clear()
-                        publishStatus(onStatus, "أُرسلت الجملة. أنتظر رد نفرتيتي…")
-                    }
-                }
-            }
-        }
     }
 
     private suspend fun handleEvent(
@@ -516,21 +363,6 @@ class NefertitiLiveCallController(
         withContext(Dispatchers.Main.immediate) { onTranscript(isUser, value) }
     }
 
-    private fun calculateRms(pcm16: ByteArray): Double {
-        var sumSquares = 0.0
-        var sampleCount = 0
-        var index = 0
-        while (index + 1 < pcm16.size) {
-            val unsigned = (pcm16[index].toInt() and 0xff) or
-                ((pcm16[index + 1].toInt() and 0xff) shl 8)
-            val sample = if (unsigned >= 0x8000) unsigned - 0x10000 else unsigned
-            sumSquares += sample.toDouble() * sample.toDouble()
-            sampleCount += 1
-            index += 2
-        }
-        return if (sampleCount == 0) 0.0 else sqrt(sumSquares / sampleCount)
-    }
-
     private fun JsonObject.string(name: String): String? =
         this[name]?.jsonPrimitive?.contentOrNull
 
@@ -644,9 +476,6 @@ class NefertitiLiveCallController(
     companion object {
         private const val SAMPLE_RATE = 16_000
         private const val FRAME_BYTES = 3_200
-        private const val SPEECH_THRESHOLD = 380.0
-        private const val PRE_ROLL_FRAMES = 2
-        private const val END_SILENCE_FRAMES = 8
         private const val MAX_AUDIO_FRAME_BYTES = 32 * 1024
         private const val MAX_TURN_AUDIO_BYTES = 12 * 1024 * 1024
         private const val MAX_PENDING_FRAMES = 64
