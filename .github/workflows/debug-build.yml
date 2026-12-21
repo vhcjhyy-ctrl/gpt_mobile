@@ -107,7 +107,7 @@ jobs:
           path: ${{ github.workspace }}/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Publish latest installable APK
-        if: github.event_name == 'push' && github.ref == 'refs/heads/nefertiti-branding'
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/nefertiti-branding'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
