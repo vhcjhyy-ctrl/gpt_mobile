@@ -70,18 +70,12 @@ class NefertitiLiveCallController(
         val awaitingResponseId = AtomicReference<String?>(requestId)
         var responseEnded = false
         try {
-            var offset = 0
-            var sequence = 0
-            while (offset < pcm.size) {
-                val length = minOf(FRAME_BYTES, pcm.size - offset)
-                val frameLength = length - (length % 2)
-                if (frameLength <= 0) break
+            splitPcm16Frames(pcm, FRAME_BYTES).forEachIndexed { sequence, frame ->
                 connection.sendPcm16Frame(
                     requestId = requestId,
-                    aseq = sequence++,
-                    pcm16 = pcm.copyOfRange(offset, offset + frameLength)
+                    aseq = sequence,
+                    pcm16 = frame
                 )
-                offset += frameLength
             }
             connection.endAudio(requestId)
             publishStatus(onStatus, "وصلت الرسالة الصوتية إلى نفرتيتي. أنتظر الرد…")
