@@ -99,11 +99,17 @@ class NefertitiLiveCallController(
                         onStatus = onStatus
                     )
                     if (type == "turn.end") {
+                        val endedRequestId = event.string("request_id") ?: requestId
+                        audioStreams.remove(endedRequestId)?.finish()
+                        awaitingResponseId.compareAndSet(endedRequestId, null)
                         withContext(Dispatchers.Main.immediate) { onTurnEnded() }
                         responseEnded = true
                         break
                     }
                     if (type == "turn.aborted") {
+                        val abortedRequestId = event.string("request_id") ?: requestId
+                        audioStreams.remove(abortedRequestId)?.finish()
+                        stopPlayback(abortedRequestId)
                         responseEnded = true
                         break
                     }
