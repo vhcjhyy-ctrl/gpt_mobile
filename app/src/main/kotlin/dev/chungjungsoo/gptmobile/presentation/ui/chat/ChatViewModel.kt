@@ -204,8 +204,9 @@ class ChatViewModel @Inject constructor(
             _attachmentNotice.value = "لم يصل تفريغ الرسالة الصوتية والرد كاملين؛ لم يُحفظ هذا الدور في سجل المحادثة."
             return
         }
-        if (enabledPlatformsInChat.size != 1) {
-            _attachmentNotice.value = "تعذر حفظ الرسالة الصوتية: اختر منصة واحدة في هذه المحادثة."
+        val profileUid = enabledPlatformsInChat.firstOrNull()?.takeIf { it.isNotBlank() }
+        if (profileUid == null) {
+            _attachmentNotice.value = "تعذر حفظ الرسالة الصوتية: اختر منصة واحدة على الأقل في هذه المحادثة."
             return
         }
         if (_chatRoom.value.id < 0 || activeSend != null || _isContextBusy.value) {
@@ -213,7 +214,6 @@ class ChatViewModel @Inject constructor(
             return
         }
 
-        val profileUid = enabledPlatformsInChat.single()
         val runId = UUID.randomUUID().toString()
         val timestamp = currentTimeStamp
         val roomSnapshot = _chatRoom.value.copy(
