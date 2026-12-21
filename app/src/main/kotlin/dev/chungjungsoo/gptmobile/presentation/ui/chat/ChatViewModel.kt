@@ -73,6 +73,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -1203,6 +1204,24 @@ class ChatViewModel @Inject constructor(
         val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
             try {
                 prepareAndStartNefertitiSend(send, profileUid)
+            } catch (error: TimeoutCancellationException) {
+                val notice = "انتهت مهلة انتظار رد نفرتيتي."
+                when {
+                    send.persisted == null -> onSendFailed(send, error)
+                    send.stage == SendStage.STARTED -> {
+                        runCatching {
+                            finishNefertitiRun(
+                                send,
+                                AgentRunStatus.FAILED,
+                                buildAssistantErrorContent("", notice),
+                                notice
+                            )
+                        }.onFailure { finalizationError ->
+                            _attachmentNotice.value = finalizationError.message ?: notice
+                        }
+                    }
+                    else -> finishUnstartedTurn(send, AgentRunStatus.FAILED, notice)
+                }
             } catch (error: CancellationException) {
                 if (send.persisted != null && send.stage == SendStage.STARTED) {
                     runCatching {
