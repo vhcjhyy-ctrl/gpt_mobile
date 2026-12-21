@@ -8,6 +8,7 @@ import android.media.AudioRecord
 import android.media.MediaDataSource
 import android.media.MediaPlayer
 import android.media.MediaRecorder
+import java.io.ByteArrayOutputStream
 import android.util.Base64
 import java.io.IOException
 import java.util.ArrayDeque
@@ -25,6 +26,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -45,6 +47,147 @@ class NefertitiLiveCallController(
     private var mediaPlayer: MediaPlayer? = null
     private var activeSource: GrowingMp3DataSource? = null
     private var activePlaybackRequestId: String? = null
+
+
+    /**
+     * Records one bounded voice note, uploads it as ordered PCM16 frames, then receives one reply.
+     * The microphone is released before the WebSocket is opened; this is not a full-duplex call.
+     */
+    suspend fun sendVoiceMessage(
+        chatId: String,
+        shouldStopRecording: () -> Boolean,
+        onRecordingStopped: () -> Unit,
+        onTranscript: (isUser: Boolean, text: String) -> Unit,
+        onStatus: (String) -> Unit
+    ) {
+        if (appContext.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            throw NefertitiGatewayException("Microphone permission is required to record a voice message.")
+        }
+
+        publishStatus(onStatus, "جارٍ تسجيل رسالتك الصوتية…")
+        val pcm = recordVoiceNote(shouldStopRecording)
+        if (pcm.isEmpty()) throw NefertitiGatewayException("لم يتم تسجيل صوت صالح للإرسال.")
+        withContext(Dispatchers.Main.immediate) { onRecordingStopped() }
+        publishStatus(onStatus, "انتهى التسجيل. جارٍ إرسال الرسالة إلى نفرتيتي…")
+
+        val connection = client.connectLive(chatId)
+        val requestId = "u-" + UUID.randomUUID().toString()
+        var responseEnded = false
+        try {
+            var offset = 0
+            var sequence = 0
+            while (offset < pcm.size) {
+                val length = minOf(FRAME_BYTES, pcm.size - offset)
+                val frameLength = length - (length % 2)
+                if (frameLength <= 0) break
+                connection.sendPcm16Frame(
+                    requestId = requestId,
+                    aseq = sequence++,
+                    pcm16 = pcm.copyOfRange(offset, offset + frameLength)
+                )
+                offset += frameLength
+            }
+            connection.endAudio(requestId)
+            publishStatus(onStatus, "وصلت الرسالة الصوتية إلى نفرتيتي. أنتظر الرد…")
+
+            withTimeout(REPLY_TIMEOUT_MS) {
+                while (kotlin.coroutines.coroutineContext.isActive) {
+                    val event = connection.receiveEvent()
+                        ?: throw NefertitiGatewayException("أُغلقت قناة نفرتيتي قبل اكتمال الرد.")
+                    val type = event.string("type")
+                    if (type == "error") {
+                        handleEvent(event, AtomicReference(requestId), onTranscript, onStatus)
+                        throw NefertitiGatewayException(
+                            event.string("message") ?: event.string("code") ?: "تعذر على نفرتيتي معالجة الرسالة الصوتية."
+                        )
+                    }
+                    handleEvent(
+                        event = event,
+                        awaitingResponseId = AtomicReference(requestId),
+                        onTranscript = onTranscript,
+                        onStatus = onStatus
+                    )
+                    if (type == "turn.end" || type == "turn.aborted") {
+                        responseEnded = true
+                        break
+                    }
+                }
+            }
+        } finally {
+            runCatching { connection.close() }
+            if (!responseEnded) {
+                stopPlayback()
+                audioStreams.values.forEach { it.finish() }
+                audioStreams.clear()
+            }
+        }
+    }
+
+    private suspend fun recordVoiceNote(shouldStopRecording: () -> Boolean): ByteArray = withContext(Dispatchers.IO) {
+        val minimumBuffer = AudioRecord.getMinBufferSize(
+            SAMPLE_RATE,
+            AudioFormat.CHANNEL_IN_MONO,
+            AudioFormat.ENCODING_PCM_16BIT
+        )
+        if (minimumBuffer <= 0) {
+            throw NefertitiGatewayException("This device cannot initialize 16 kHz mono audio capture.")
+        }
+
+        val recorder = try {
+            AudioRecord(
+                MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                SAMPLE_RATE,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,
+                maxOf(minimumBuffer, FRAME_BYTES * 4)
+            )
+        } catch (error: SecurityException) {
+            throw NefertitiGatewayException("Microphone permission was revoked before recording started.", error)
+        }
+        if (recorder.state != AudioRecord.STATE_INITIALIZED) {
+            recorder.release()
+            throw NefertitiGatewayException("Microphone initialization failed.")
+        }
+
+        val output = ByteArrayOutputStream()
+        val frame = ByteArray(FRAME_BYTES)
+        val startedAt = System.currentTimeMillis()
+        try {
+            recorder.startRecording()
+            while (kotlin.coroutines.coroutineContext.isActive &&
+                !shouldStopRecording() &&
+                System.currentTimeMillis() - startedAt < MAX_VOICE_NOTE_DURATION_MS
+            ) {
+                val read = recorder.read(frame, 0, frame.size, AudioRecord.READ_BLOCKING)
+                if (read < 0) {
+                    throw NefertitiGatewayException("Microphone read failed (code $read).")
+                }
+                val evenBytes = read - (read % 2)
+                if (evenBytes > 0) output.write(frame, 0, evenBytes)
+                if (output.size() > MAX_VOICE_NOTE_BYTES) {
+                    throw NefertitiGatewayException("تجاوز التسجيل الحد الأقصى المسموح.")
+                }
+            }
+        } catch (error: SecurityException) {
+            throw NefertitiGatewayException("Microphone permission is no longer available.", error)
+        } finally {
+            runCatching { recorder.stop() }
+            recorder.release()
+        }
+
+        val pcm = output.toByteArray()
+        if (pcm.size < MIN_VOICE_NOTE_BYTES) {
+            throw NefertitiGatewayException("الرسالة الصوتية قصيرة جدًا. سجّل نصف ثانية على الأقل.")
+        }
+        pcm
+    }
+
+    /** Call from the UI's main thread when the voice-message screen is disposed. */
+    fun release() {
+        stopPlaybackOnMain()
+        audioStreams.values.forEach { it.finish() }
+        audioStreams.clear()
+    }
 
     suspend fun run(
         chatId: String,
@@ -507,5 +650,9 @@ class NefertitiLiveCallController(
         private const val MAX_TURN_AUDIO_BYTES = 12 * 1024 * 1024
         private const val MAX_PENDING_FRAMES = 64
         private const val MAX_SEQUENCE_GAP = 64
+        private const val MAX_VOICE_NOTE_DURATION_MS = 90_000L
+        private const val MAX_VOICE_NOTE_BYTES = SAMPLE_RATE * 2 * 90
+        private const val MIN_VOICE_NOTE_BYTES = SAMPLE_RATE * 2 / 2
+        private const val REPLY_TIMEOUT_MS = 5 * 60 * 1000L
     }
 }
