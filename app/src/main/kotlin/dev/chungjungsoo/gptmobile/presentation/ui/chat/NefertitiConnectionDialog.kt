@@ -46,7 +46,8 @@ fun NefertitiConnectionDialog(
     canEnableDefaultTextMode: Boolean = true,
     canChangeDefaultTextMode: Boolean = true,
     onDefaultTextModeChange: (Boolean) -> Unit = {},
-    onVoiceTurnCompleted: (String, String) -> Unit = { _, _ -> }
+    onVoiceTurnCompleted: (String, String) -> Unit = { _, _ -> },
+    conversationId: String = "default"
 ) {
     val context = LocalContext.current
     val client = remember(context) { NefertitiRelayClient(context) }
@@ -75,7 +76,7 @@ fun NefertitiConnectionDialog(
             liveCallJob = scope.launch {
                 try {
                     liveCallController.sendVoiceMessage(
-                        chatId = "android-${info.deviceId}",
+                        chatId = "android-${info.deviceId}-${conversationId}",
                         shouldStopRecording = { stopVoiceRecording.get() },
                         onRecordingStopped = {
                             recordingVoice = false
