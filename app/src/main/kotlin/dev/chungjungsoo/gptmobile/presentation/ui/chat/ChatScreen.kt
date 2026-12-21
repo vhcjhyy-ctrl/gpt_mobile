@@ -960,7 +960,7 @@ fun ChatInputBox(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.GraphicEq,
-                        contentDescription = stringResource(R.string.live_voice_pending),
+                        contentDescription = stringResource(R.string.nefertiti_connection),
                         tint = MaterialTheme.colorScheme.primary
                     )
                 }
