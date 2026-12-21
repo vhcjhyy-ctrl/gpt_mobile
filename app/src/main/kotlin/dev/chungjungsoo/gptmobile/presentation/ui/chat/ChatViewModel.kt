@@ -244,14 +244,15 @@ class ChatViewModel @Inject constructor(
             var persisted: PersistAgentTurnResult? = null
             var startedAt = timestamp
             try {
-                persisted = withContext(Dispatchers.IO) { chatRepository.persistAgentTurn(request) }
-                _chatRoom.value = persisted.chatRoom
+                val savedTurn = withContext(Dispatchers.IO) { chatRepository.persistAgentTurn(request) }
+                persisted = savedTurn
+                _chatRoom.value = savedTurn.chatRoom
                 startedAt = currentTimeStamp
                 val running = withContext(Dispatchers.IO) {
                     chatRepository.markAgentRunRunning(runId, startedAt)
                 }
                 if (!running) throw IllegalStateException("تعذر بدء سجل الرسالة الصوتية.")
-                val assistantMessage = persisted.assistantMessages.single().copy(
+                val assistantMessage = savedTurn.assistantMessages.single().copy(
                     content = replyText,
                     thoughts = "",
                     timeline = emptyList(),
