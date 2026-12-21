@@ -1,6 +1,7 @@
 name: Debug build APK
 
 on:
+  workflow_dispatch:
   pull_request:
     branches:
       - "main"
