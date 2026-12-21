@@ -43,6 +43,7 @@ import dev.chungjungsoo.gptmobile.data.database.entity.selectRevision
 import dev.chungjungsoo.gptmobile.data.database.entity.snapshotLatestAssistantRevision
 import dev.chungjungsoo.gptmobile.data.localmodel.LocalModelStatus
 import dev.chungjungsoo.gptmobile.data.model.ThinkingEffort
+import dev.chungjungsoo.gptmobile.data.nefertiti.NefertitiRelayClient
 import dev.chungjungsoo.gptmobile.data.model.applyChatThinkingEffort
 import dev.chungjungsoo.gptmobile.data.repository.AttachmentUploadCoordinator
 import dev.chungjungsoo.gptmobile.data.repository.ChatRepository
@@ -185,6 +186,21 @@ class ChatViewModel @Inject constructor(
     private val _attachmentNotice = MutableStateFlow<String?>(null)
     val attachmentNotice = _attachmentNotice.asStateFlow()
 
+    private val nefertitiPreferences = context.getSharedPreferences("nefertiti_chat_preferences", Context.MODE_PRIVATE)
+    private val nefertitiRelayClient = NefertitiRelayClient(context)
+    private val _isNefertitiTextMode = MutableStateFlow(nefertitiPreferences.getBoolean("use_nefertiti_for_text", false))
+    val isNefertitiTextMode = _isNefertitiTextMode.asStateFlow()
+
+    fun setNefertitiTextMode(enabled: Boolean) {
+        nefertitiPreferences.edit().putBoolean("use_nefertiti_for_text", enabled).apply()
+        _isNefertitiTextMode.value = enabled
+        _attachmentNotice.value = if (enabled) {
+            "تم تفعيل وضع نفرتيتي للنصوص. يتطلب محادثة بمنصة واحدة ولا يدعم المرفقات حاليًا."
+        } else {
+            "تم إيقاف وضع نفرتيتي؛ عادت الرسائل إلى مزوّدي النماذج المحددين."
+        }
+    }
+
     private val _runNoticesById = MutableStateFlow<Map<String, List<ChatRunNotice>>>(emptyMap())
     val runNoticesById = _runNoticesById.asStateFlow()
 
@@ -246,6 +262,7 @@ class ChatViewModel @Inject constructor(
         var runsSeen = false
         var runsFinished = false
         var turnSeen = false
+        var startedAt: Long = 0L
 
         // Set when finishing never-started runs could not be written; the next stop tap retries it.
         var unfinishedStatus: String? = null
@@ -299,6 +316,10 @@ class ChatViewModel @Inject constructor(
     }
 
     fun cancelActiveRuns() {
+        if (_isNefertitiTextMode.value && activeSend != null) {
+            contextOperationJob?.cancel()
+            return
+        }
         val send = activeSend?.takeIf { it.stage != SendStage.DONE || it.unfinishedStatus != null }
         if (send == null) {
             contextOperationJob?.cancel()
@@ -336,6 +357,7 @@ class ChatViewModel @Inject constructor(
 
     override fun onCleared() {
         AttachmentPayloadCache.clear()
+        nefertitiRelayClient.close()
         super.onCleared()
     }
 
@@ -1088,6 +1110,10 @@ class ChatViewModel @Inject constructor(
 
     private fun sendQuestion(questionText: String, attachments: List<ChatAttachmentDraft>) {
         if (_isContextBusy.value) return
+        if (_isNefertitiTextMode.value) {
+            sendQuestionToNefertiti(questionText, attachments)
+            return
+        }
         if (question.text.isBlank() && questionText.isNotBlank()) restoreQueuedQuestion(questionText)
         val message = MessageV2(
             chatId = chatRoomId,
@@ -1125,6 +1151,182 @@ class ChatViewModel @Inject constructor(
         }
         contextOperationJob = job
         job.start()
+    }
+
+
+    private fun sendQuestionToNefertiti(questionText: String, attachments: List<ChatAttachmentDraft>) {
+        if (enabledPlatformsInChat.size != 1) {
+            _attachmentNotice.value = "وضع نفرتيتي الحالي يتطلب اختيار منصة واحدة فقط في هذه المحادثة."
+            return
+        }
+        if (attachments.isNotEmpty()) {
+            _attachmentNotice.value = "إرسال المرفقات إلى بوابة نفرتيتي غير مدعوم بعد. أزل المرفقات أو أوقف وضع نفرتيتي."
+            return
+        }
+        val profileUid = enabledPlatformsInChat.single()
+        if (profileUid.isBlank()) {
+            _attachmentNotice.value = "تعذر تحديد ملف المنصة لهذه المحادثة."
+            return
+        }
+        if (question.text.isBlank() && questionText.isNotBlank()) restoreQueuedQuestion(questionText)
+        val message = MessageV2(
+            chatId = chatRoomId,
+            content = questionText,
+            platformType = null,
+            createdAt = currentTimeStamp
+        )
+        val send = OptimisticSend(
+            message = message,
+            attachments = emptyList(),
+            runIds = mapOf(profileUid to UUID.randomUUID().toString())
+        )
+        activeSend = send
+        _isContextBusy.value = true
+        addMessage(message)
+        _groupedMessages.update { grouped -> tagLatestAssistantRow(grouped, send.runIds) }
+        _loadingStates.update { List(enabledPlatformsInChat.size) { LoadingState.Loading } }
+        if (question.text.toString() == questionText) question.clearText()
+
+        val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
+            try {
+                prepareAndStartNefertitiSend(send, profileUid)
+            } catch (error: CancellationException) {
+                if (send.persisted != null && send.stage == SendStage.STARTED) {
+                    runCatching {
+                        finishNefertitiRun(
+                            send,
+                            AgentRunStatus.CANCELED,
+                            buildAssistantErrorContent("", "تم إيقاف طلب نفرتيتي."),
+                            "تم إيقاف طلب نفرتيتي."
+                        )
+                    }
+                } else {
+                    onSendCancelled(send)
+                }
+                throw error
+            } catch (error: Exception) {
+                val notice = error.message?.takeIf { it.isNotBlank() } ?: "تعذر الحصول على رد من نفرتيتي."
+                when {
+                    send.persisted == null -> onSendFailed(send, error)
+                    send.stage == SendStage.STARTED -> {
+                        runCatching {
+                            finishNefertitiRun(
+                                send,
+                                AgentRunStatus.FAILED,
+                                buildAssistantErrorContent("", notice),
+                                notice
+                            )
+                        }.onFailure { finalizationError ->
+                            _attachmentNotice.value = finalizationError.message ?: notice
+                        }
+                    }
+                    else -> finishUnstartedTurn(send, AgentRunStatus.FAILED, notice)
+                }
+            } finally {
+                releaseContextOperation(coroutineContext[Job])
+            }
+        }
+        contextOperationJob = job
+        job.start()
+    }
+
+    private suspend fun prepareAndStartNefertitiSend(send: OptimisticSend, profileUid: String) {
+        val runId = send.runIds.getValue(profileUid)
+        val timestamp = send.message.createdAt
+        val chatRoom = _chatRoom.value.copy(
+            title = if (_chatRoom.value.id == 0) {
+                send.message.content.replace('\\n', ' ').take(50)
+            } else {
+                _chatRoom.value.title
+            },
+            updatedAt = timestamp
+        )
+        val request = PersistAgentTurnRequest(
+            chatRoom = chatRoom,
+            userMessage = send.message,
+            runs = listOf(
+                AgentRunDraft(
+                    runId = runId,
+                    profileUid = profileUid,
+                    providerSnapshot = "NEFERTITI",
+                    modelSnapshot = "Nefertiti Gateway v1.3",
+                    createdAt = timestamp
+                )
+            ),
+            chatPlatformModels = _chatPlatformModels.value.filterKeys { it in chatRoom.enabledPlatform }
+        )
+        send.stage = SendStage.SAVING
+        val persisted = withContext(NonCancellable) {
+            withContext(Dispatchers.IO) { chatRepository.persistAgentTurn(request) }
+                .also { send.persisted = it }
+        }
+        applyPersistedTurn(send, persisted)
+        if (send.cancelRequested) {
+            finishUnstartedTurn(send, AgentRunStatus.CANCELED, notice = null)
+            return
+        }
+
+        val startedAt = currentTimeStamp
+        val markedRunning = withContext(Dispatchers.IO) {
+            chatRepository.markAgentRunRunning(runId, startedAt)
+        }
+        if (!markedRunning) throw IllegalStateException("تعذر بدء سجل تشغيل نفرتيتي.")
+        send.startedAt = startedAt
+        send.stage = SendStage.STARTED
+
+        val deviceId = nefertitiRelayClient.provisioningInfo().deviceId
+        val gatewayChatId = "android-" + deviceId + "-" + persisted.chatRoom.id
+        val result = withContext(Dispatchers.IO) {
+            nefertitiRelayClient.sendText(
+                chatId = gatewayChatId,
+                text = send.message.content
+            )
+        }
+        finishNefertitiRun(send, AgentRunStatus.COMPLETED, result.reply, terminalError = null)
+    }
+
+    private suspend fun finishNefertitiRun(
+        send: OptimisticSend,
+        status: String,
+        reply: String,
+        terminalError: String?
+    ) {
+        val persisted = send.persisted ?: return
+        val completedAt = currentTimeStamp
+        val assistantMessage = persisted.assistantMessages.single().copy(
+            content = reply,
+            thoughts = "",
+            timeline = emptyList(),
+            createdAt = completedAt
+        )
+        withContext(NonCancellable) {
+            withContext(Dispatchers.IO) {
+                chatRepository.finishAgentRunWithMessage(
+                    assistantMessage = assistantMessage,
+                    runId = send.runIds.values.single(),
+                    status = status,
+                    startedAt = send.startedAt,
+                    completedAt = completedAt,
+                    terminalError = terminalError
+                )
+            }
+        }
+        val turnIndex = _groupedMessages.value.userMessages.indexOfFirst { it.id == persisted.userMessage.id }
+        if (turnIndex >= 0) {
+            _groupedMessages.update { grouped ->
+                updateAssistantSlot(grouped, turnIndex, 0) { assistantMessage }
+            }
+        }
+        send.stage = SendStage.DONE
+        send.turnSeen = true
+        send.runsSeen = true
+        send.runsFinished = true
+        send.unfinishedStatus = null
+        clearSettledSend(send)
+        _loadingStates.update { List(enabledPlatformsInChat.size) { LoadingState.Idle } }
+        if (terminalError != null && status != AgentRunStatus.CANCELED) {
+            _attachmentNotice.value = terminalError
+        }
     }
 
     private suspend fun prepareAndStartSend(send: OptimisticSend) {
