@@ -42,7 +42,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 @Composable
-fun NefertitiConnectionDialog(onDismiss: () -> Unit) {
+fun NefertitiConnectionDialog(
+    onDismiss: () -> Unit,
+    isDefaultTextMode: Boolean = false,
+    onDefaultTextModeChange: (Boolean) -> Unit = {}
+) {
     val context = LocalContext.current
     val client = remember(context) { NefertitiRelayClient(context) }
     val provisioningResult = remember(client) {
@@ -151,6 +155,35 @@ fun NefertitiConnectionDialog(onDismiss: () -> Unit) {
                     }
                 }
 
+                Button(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 16.dp),
+                    enabled = provisioningInfo != null && !busy && !callBusy,
+                    onClick = { onDefaultTextModeChange(!isDefaultTextMode) }
+                ) {
+                    Text(
+                        if (isDefaultTextMode) {
+                            "إيقاف استخدام نفرتيتي في المحادثة الرئيسية"
+                        } else {
+                            "تفعيل نفرتيتي في المحادثة الرئيسية"
+                        }
+                    )
+                }
+                Text(
+                    if (isDefaultTextMode) {
+                        "وضع نفرتيتي مفعّل: تُرسل الرسائل النصية من مربع المحادثة الرئيسي إلى بوابة نفرتيتي."
+                    } else {
+                        "يمكن جعل بوابة نفرتيتي مسار الإرسال النصي في المحادثة الرئيسية."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+                Text(
+                    "يتطلب هذا المسار اختيار منصة واحدة في المحادثة، ولا يدعم إرسال المرفقات بعد. المكالمات الصوتية لها زر مستقل.",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
+                )
                 Text(
                     "محادثة نصية عبر بوابة نفرتيتي",
                     style = MaterialTheme.typography.titleSmall,
