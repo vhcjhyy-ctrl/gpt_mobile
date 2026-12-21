@@ -1,23 +1,25 @@
 <div align="center">
 
-<img width="200" height="200" style="display: block;" src="./images/logo.png">
+<img width="200" height="200" style="display: block;" src="./images/nefertiti-logo.svg">
 
-# GPT Mobile
+# NEFERTITI AI
 
-## Multi-provider AI chat and optional on-device agents for Android.
+## Android AI chat client branded for Nefertiti, based on the open-source GPT Mobile project.
 
 <p>
   <a href="https://mailchi.mp/kotlinweekly/kotlin-weekly-431"><img alt="Kotlin Weekly" src="https://img.shields.io/badge/Kotlin%20Weekly-%23431-blue"/></a>
   <img alt="Android" src="https://img.shields.io/badge/Platform-Android-green.svg"/>
-  <img alt="GitHub Actions Workflow Status" src="https://img.shields.io/github/actions/workflow/status/Taewan-P/gpt_mobile/release-build.yml">
+  <img alt="GitHub Actions Workflow Status" src="https://img.shields.io/github/actions/workflow/status/vhcjhyy-ctrl/gpt_mobile/debug-build.yml?branch=nefertiti-branding&label=Android%20build">
   <a href="https://hosted.weblate.org/engage/gptmobile/"><img src="https://hosted.weblate.org/widget/gptmobile/gptmobile/svg-badge.svg" alt="Translation status" /></a>
-  <a href="https://github.com/Taewan-P/gpt_mobile/releases/"><img alt="GitHub Releases Total Downloads" src="https://img.shields.io/github/downloads/Taewan-P/gpt_mobile/total?label=Downloads&logo=github"/></a>
-  <a href="https://github.com/Taewan-P/gpt_mobile/releases/latest/"><img alt="GitHub Releases (latest by date)" src="https://img.shields.io/github/v/release/Taewan-P/gpt_mobile?color=black&label=Stable&logo=github"/></a>
+  <a href="https://github.com/vhcjhyy-ctrl/gpt_mobile/releases/"><img alt="GitHub Releases Total Downloads" src="https://img.shields.io/github/downloads/vhcjhyy-ctrl/gpt_mobile/latest-build/total?label=APK%20downloads&logo=github"/></a>
+  <a href="https://github.com/vhcjhyy-ctrl/gpt_mobile/releases/latest/"><img alt="GitHub Releases (latest by date)" src="https://img.shields.io/github/v/release/vhcjhyy-ctrl/gpt_mobile?color=black&label=Latest%20build&logo=github"/></a>
 </p>
 
 
 </div>
 
+
+> This fork retains the upstream GPT Mobile architecture and GPL-3.0 license. Upstream project: https://github.com/Taewan-P/gpt_mobile. The Nefertiti branding and integration work in this branch are custom changes.
 
 ## Screenshots
 
@@ -62,17 +64,29 @@ See [Agent tools, privacy, and security](docs/agent-tools.md) and the [0.8.0 rel
 If you have any feature requests, please open an issue.
 
 
-## Downloads
+## Install NEFERTITI AI
 
-You can download the app from the following sites:
+[**Download the latest NEFERTITI AI Android APK**](https://github.com/vhcjhyy-ctrl/gpt_mobile/releases/latest/download/NEFERTITI-AI.apk)
 
-[<img height="80" alt="Get it on F-Droid" src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png"/>](https://f-droid.org/packages/dev.chungjungsoo.gptmobile)
-[<img height="80" alt='Get it on Google Play' src='https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png'/>](https://play.google.com/store/apps/details?id=dev.chungjungsoo.gptmobile&utm_source=github&utm_campaign=gh-readme)
-[<img height="80" alt='Get it on GitHub' src='https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png'/>](https://github.com/Taewan-P/gpt_mobile/releases)
+The download URL is permanent. GitHub Actions rebuilds the APK whenever the `nefertiti-branding` branch is updated and, after a successful build, replaces the APK attached to the `latest-build` release. You do not need a new link for future versions.
 
-Cross platform updates are supported. However, GitHub Releases will be the fastest track among the platforms since there is no verification/auditing process. (Probably 1 week difference?)
+These are debug builds intended for testing, not production-signed releases. The link will become available after the first successful automatic build.
 
+## Connect to the Nefertiti engine
 
+1. Open the app, open a chat, then choose **Nefertiti connection** from the overflow menu or tap the voice-message shortcut in the composer.
+2. Copy the public registration information shown by the app: `device_id` and `public_key_base64`. Send it to the Nefertiti operator so the public key can be added to the Cloudflare D1 `devices` table with the `push` role and `enabled=1`.
+3. Never send or publish a private key. The app creates its Ed25519 identity on-device and encrypts the private key with Android Keystore.
+4. After the operator confirms registration and the Nefertiti worker and engine peer are running, grant microphone permission.
+5. Tap **تسجيل رسالة صوتية**, speak, then tap **إيقاف التسجيل وإرسال**. The recording is sent as ordered PCM16 little-endian mono 16 kHz frames over the signed WebSocket relay. The capture is capped at 90 seconds.
+
+The voice-message flow is one-shot rather than a continuous full-duplex call: the microphone is released before the relay connection is opened. The app shows the speech-recognition transcript and assistant text reply; MP3 response frames are reordered by `aseq` and played progressively as they arrive. The recognized user transcript and assistant text reply are saved in the current chat history. The raw microphone recording is sent to the relay but is not retained as a local audio attachment.
+
+The optional main-chat text mode is still available from **Nefertiti connection**. It routes new text sends through the signed gateway and stores the user message, assistant reply, and run status in the normal chat history. That text route requires exactly one selected platform and does not support attachments yet; turn the mode off to return to the selected model provider.
+
+The relay runs without `mode=assistant` and forwards events to the connected Nefertiti engine. The app-side integration follows the supplied Nefertiti connection contract v1.3, including the published Ed25519 known-answer signature test vector. The operator must register each device manually; there is no public device-registration endpoint. Live operation and MediaPlayer compatibility still require testing against the registered service on a physical Android device.
+
+The app-side integration follows the supplied Nefertiti connection contract v1.3, including the known-answer Ed25519 signature test vector and ordered, progressive MP3 playback beginning at the first `audio.down` frame. The operator must register each device manually; there is no public device-registration endpoint. Compatibility with the operator's Ed25519 test vector and end-to-end operation still need confirmation against the live service.
 
 ## Contributions
 

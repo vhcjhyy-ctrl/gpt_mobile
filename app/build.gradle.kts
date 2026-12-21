@@ -35,7 +35,7 @@ extensions.configure<ApplicationExtension> {
 
     defaultConfig {
         applicationId = "dev.chungjungsoo.gptmobile"
-        minSdk = 31
+        minSdk = 30
         targetSdk = 37
         versionCode = 26
         versionName = "0.10.0"
@@ -153,6 +153,7 @@ dependencies {
     implementation(libs.ktor.content.negotiation)
     implementation(libs.ktor.core)
     implementation(libs.ktor.client.cio)
+    implementation(libs.ktor.client.websockets)
     implementation(libs.ktor.client.okhttp)
     implementation(libs.ktor.logging)
     implementation(libs.ktor.serialization)
@@ -188,6 +189,7 @@ dependencies {
 
     // Serialization
     implementation(libs.kotlin.serialization)
+    implementation(libs.bcprov)
 
     // Test
     testImplementation(libs.junit)

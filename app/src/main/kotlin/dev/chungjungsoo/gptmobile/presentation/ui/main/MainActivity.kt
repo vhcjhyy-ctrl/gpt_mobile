@@ -4,6 +4,7 @@ import android.app.UiModeManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -77,8 +78,10 @@ class MainActivity : ComponentActivity() {
 
             LaunchedEffect(isThemeResolved, themeMode) {
                 if (isThemeResolved) {
-                    getSystemService(UiModeManager::class.java)
-                        .setApplicationNightMode(themeMode.toApplicationNightMode())
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        getSystemService(UiModeManager::class.java)
+                            .setApplicationNightMode(themeMode.toApplicationNightMode())
+                    }
                     isThemeModeReady = true
                 }
             }

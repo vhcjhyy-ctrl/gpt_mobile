@@ -38,7 +38,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Stop
@@ -145,12 +148,14 @@ fun ChatScreen(
     val chatContextState by chatViewModel.chatContextState.collectAsStateWithLifecycle()
     val isContextBusy by chatViewModel.isContextBusy.collectAsStateWithLifecycle()
     var isContextPlatformPickerOpen by rememberSaveable { mutableStateOf(false) }
+    var isNefertitiConnectionDialogOpen by rememberSaveable { mutableStateOf(false) }
     val messageEditSession by chatViewModel.messageEditSession.collectAsStateWithLifecycle()
     val isSelectTextSheetOpen by chatViewModel.isSelectTextSheetOpen.collectAsStateWithLifecycle()
     val selectedAttachments by chatViewModel.selectedAttachments.collectAsStateWithLifecycle()
     val attachmentNotice by chatViewModel.attachmentNotice.collectAsStateWithLifecycle()
     val needsLocalNetworkAccess by chatViewModel.needsLocalNetworkAccess.collectAsStateWithLifecycle()
     val appEnabledPlatforms by chatViewModel.enabledPlatformsInApp.collectAsStateWithLifecycle()
+    val isNefertitiTextMode by chatViewModel.isNefertitiTextMode.collectAsStateWithLifecycle()
     val appAllPlatforms by chatViewModel.platformsInApp.collectAsStateWithLifecycle()
     val chatPlatformModels by chatViewModel.chatPlatformModels.collectAsStateWithLifecycle()
     val downloadedLocalModels by chatViewModel.downloadedLocalModels.collectAsStateWithLifecycle()
@@ -237,7 +242,7 @@ fun ChatScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             ChatTopBar(
-                chatRoom.title,
+                stringResource(R.string.app_name),
                 chatRoom.id > 0,
                 chatViewModel.enabledPlatformsInChat.isNotEmpty(),
                 onBackAction,
@@ -252,7 +257,8 @@ fun ChatScreen(
                     } else {
                         isContextPlatformPickerOpen = true
                     }
-                }
+                },
+                onNefertitiConnectionClick = { isNefertitiConnectionDialogOpen = true }
             )
         }
     ) { innerPadding ->
@@ -337,6 +343,7 @@ fun ChatScreen(
             }
             ChatInputBox(
                 inputState = chatViewModel.question,
+                isNefertitiTextMode = isNefertitiTextMode,
                 chatEnabled = canUseChat,
                 sendButtonEnabled = isIdle,
                 isRunning = !isIdle,
@@ -349,7 +356,14 @@ fun ChatScreen(
                 selectedAttachments = selectedAttachments,
                 onFileSelected = { filePath -> chatViewModel.addSelectedFile(filePath) },
                 onFileRemoved = { filePath -> chatViewModel.removeSelectedFile(filePath) },
-                onCancelButtonClick = chatViewModel::cancelActiveRuns
+                onCancelButtonClick = chatViewModel::cancelActiveRuns,
+                onVoiceMessageClick = {
+                    if (chatRoom.id < 0) {
+                        Toast.makeText(context, "جارٍ تجهيز المحادثة. حاول مرة أخرى بعد لحظة.", Toast.LENGTH_SHORT).show()
+                    } else {
+                        isNefertitiConnectionDialogOpen = true
+                    }
+                }
             ) {
                 if (!requestedNotificationPermission &&
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -368,6 +382,18 @@ fun ChatScreen(
                     focusManager.clearFocus()
                 }
             }
+        }
+
+        if (isNefertitiConnectionDialogOpen) {
+            NefertitiConnectionDialog(
+                onDismiss = { isNefertitiConnectionDialogOpen = false },
+                isDefaultTextMode = isNefertitiTextMode,
+                canEnableDefaultTextMode = chatViewModel.enabledPlatformsInChat.size == 1 && canUseChat,
+                canChangeDefaultTextMode = isIdle,
+                onDefaultTextModeChange = chatViewModel::setNefertitiTextMode,
+                onVoiceTurnCompleted = chatViewModel::saveNefertitiVoiceTurn,
+                conversationId = chatRoom.id.toString()
+            )
         }
 
         if (isChatTitleDialogOpen) {
@@ -517,7 +543,7 @@ private fun ChatMessagePair(
     val isCurrentPlatformLoading =
         loadingStates.getOrElse(platformIndexState) { ChatViewModel.LoadingState.Idle } == ChatViewModel.LoadingState.Loading
     val canEdit = canUseChat && isIdle
-    val canRetry = canUseChat && isActiveMessage && !isCurrentPlatformLoading
+    val canRetry = canUseChat && isActiveMessage && !isCurrentPlatformLoading && agentRun?.providerSnapshot != "NEFERTITI"
     val isError = agentRun?.status == AgentRunStatus.FAILED && isAssistantErrorMessage(assistantContent)
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -689,7 +715,8 @@ private fun ChatTopBar(
     onChatTitleItemClick: () -> Unit,
     onChatModelItemClick: () -> Unit,
     onExportChatItemClick: () -> Unit,
-    onChatContextItemClick: () -> Unit
+    onChatContextItemClick: () -> Unit,
+    onNefertitiConnectionClick: () -> Unit = {}
 ) {
     var isDropDownMenuExpanded by remember { mutableStateOf(false) }
 
@@ -699,7 +726,7 @@ private fun ChatTopBar(
             IconButton(
                 onClick = onBackAction
             ) {
-                Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.go_back))
+                Icon(imageVector = Icons.Filled.Menu, contentDescription = stringResource(R.string.chats))
             }
         },
         actions = {
@@ -727,7 +754,8 @@ private fun ChatTopBar(
                     isDropDownMenuExpanded = false
                 },
                 onExportChatItemClick = onExportChatItemClick,
-                onChatContextItemClick = onChatContextItemClick
+                onChatContextItemClick = onChatContextItemClick,
+                onNefertitiConnectionClick = onNefertitiConnectionClick
             )
         },
         scrollBehavior = scrollBehavior
@@ -741,13 +769,21 @@ fun ChatDropdownMenu(
     onDismissRequest: () -> Unit,
     onChatTitleItemClick: () -> Unit,
     onExportChatItemClick: () -> Unit,
-    onChatContextItemClick: () -> Unit = {}
+    onChatContextItemClick: () -> Unit = {},
+    onNefertitiConnectionClick: () -> Unit = {}
 ) {
     DropdownMenu(
         modifier = Modifier.wrapContentSize(),
         expanded = isDropdownMenuExpanded,
         onDismissRequest = onDismissRequest
     ) {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.nefertiti_connection)) },
+            onClick = {
+                onNefertitiConnectionClick()
+                onDismissRequest()
+            }
+        )
         DropdownMenuItem(
             text = { Text(stringResource(R.string.chat_context_title)) },
             onClick = {
@@ -829,6 +865,7 @@ private fun Context.toolTraceLabels(): ToolTraceLabels = ToolTraceLabels(
 @Composable
 fun ChatInputBox(
     inputState: TextFieldState = rememberTextFieldState(),
+    isNefertitiTextMode: Boolean = false,
     chatEnabled: Boolean = true,
     sendButtonEnabled: Boolean = true,
     isRunning: Boolean = false,
@@ -838,6 +875,7 @@ fun ChatInputBox(
     onFileSelected: (String) -> Unit = {},
     onFileRemoved: (String) -> Unit = {},
     onCancelButtonClick: () -> Unit = {},
+    onVoiceMessageClick: () -> Unit = {},
     onSendButtonClick: () -> Unit = {}
 ) {
     val localStyle = LocalTextStyle.current
@@ -864,11 +902,19 @@ fun ChatInputBox(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shadowElevation = 2.dp
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shadowElevation = 1.dp
     ) {
         Column {
+            if (isNefertitiTextMode) {
+                Text(
+                    "وضع نفرتيتي النصي مفعّل",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 18.dp, top = 6.dp)
+                )
+            }
             thinkingEffortState?.let { state ->
                 ThinkingEffortControl(
                     state = state,
@@ -884,7 +930,7 @@ fun ChatInputBox(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(8.dp),
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(
@@ -892,8 +938,9 @@ fun ChatInputBox(
                     onClick = { filePickerLauncher.launch("image/*") }
                 ) {
                     Icon(
-                        imageVector = ImageVector.vectorResource(R.drawable.ic_attach_file),
-                        contentDescription = stringResource(R.string.attach_file)
+                        imageVector = Icons.Filled.Add,
+                        contentDescription = stringResource(R.string.attach_file),
+                        tint = MaterialTheme.colorScheme.onSurface
                     )
                 }
                 BoundedDraftEditor(
@@ -909,13 +956,23 @@ fun ChatInputBox(
                         Text(
                             modifier = Modifier.alpha(0.38f),
                             text = if (chatEnabled) {
-                                stringResource(R.string.ask_a_question)
+                                if (isNefertitiTextMode) "اكتب رسالتك إلى نفرتيتي…" else stringResource(R.string.ask_a_question)
                             } else {
                                 stringResource(R.string.some_platforms_disabled)
                             }
                         )
                     }
                 )
+                IconButton(
+                    enabled = chatEnabled,
+                    onClick = onVoiceMessageClick
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Mic,
+                        contentDescription = stringResource(R.string.live_voice_pending),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
                 IconButton(
                     enabled = isRunning || (chatEnabled && sendButtonEnabled && hasQuestionText),
                     onClick = if (isRunning) {
@@ -927,16 +984,26 @@ fun ChatInputBox(
                         }
                     }
                 ) {
-                    if (isRunning) {
-                        Icon(
-                            imageVector = Icons.Filled.Stop,
-                            contentDescription = stringResource(R.string.cancel_active_runs)
-                        )
-                    } else {
-                        Icon(
-                            imageVector = ImageVector.vectorResource(id = R.drawable.ic_send),
-                            contentDescription = stringResource(R.string.send)
-                        )
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(MaterialTheme.colorScheme.primary),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (isRunning) {
+                            Icon(
+                                imageVector = Icons.Filled.Stop,
+                                contentDescription = stringResource(R.string.cancel_active_runs),
+                                tint = MaterialTheme.colorScheme.onPrimary
+                            )
+                        } else {
+                            Icon(
+                                imageVector = ImageVector.vectorResource(id = R.drawable.ic_send),
+                                contentDescription = stringResource(R.string.send),
+                                tint = MaterialTheme.colorScheme.onPrimary
+                            )
+                        }
                     }
                 }
             }

@@ -620,6 +620,17 @@ class ChatRepositoryImpl @Inject constructor(
         messageV2Dao.editMessages(message)
     }
 
+    override suspend fun finishAgentRunWithMessage(
+        assistantMessage: MessageV2,
+        runId: String,
+        status: String,
+        startedAt: Long,
+        completedAt: Long,
+        terminalError: String?
+    ) {
+        agentPersistenceDao.finishAgentRun(assistantMessage, runId, status, startedAt, completedAt, terminalError)
+    }
+
     override suspend fun interruptActiveAgentRuns(completedAt: Long): Int = agentRunDao.interruptActiveRuns(completedAt)
 
     override suspend fun migrateToChatRoomV2MessageV2() {

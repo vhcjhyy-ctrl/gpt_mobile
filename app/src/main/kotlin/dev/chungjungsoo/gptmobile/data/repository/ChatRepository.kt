@@ -41,6 +41,14 @@ interface ChatRepository {
     suspend fun finishQueuedAgentRun(runId: String, status: String, completedAt: Long, terminalError: String?): Boolean
     suspend fun finishActiveAgentRun(runId: String, status: String, completedAt: Long, terminalError: String?): Boolean
     suspend fun updateAgentMessage(message: MessageV2)
+    suspend fun finishAgentRunWithMessage(
+        assistantMessage: MessageV2,
+        runId: String,
+        status: String,
+        startedAt: Long,
+        completedAt: Long,
+        terminalError: String?
+    )
     suspend fun interruptActiveAgentRuns(completedAt: Long): Int
     suspend fun migrateToChatRoomV2MessageV2()
     fun generateDefaultChatTitle(messages: List<MessageV2>): String?

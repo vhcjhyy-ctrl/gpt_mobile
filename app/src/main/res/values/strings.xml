@@ -1,7 +1,7 @@
 <resources>
-    <string name="app_name">GPTMobile</string>
-    <string name="gpt_mobile_introduction_logo">GPT Mobile Introduction Logo</string>
-    <string name="welcome_title">The best AI assistant\nyou can get in your\nsmartphone.</string>
+    <string name="app_name">NEFERTITI AI</string>
+    <string name="gpt_mobile_introduction_logo">NEFERTITI AI Introduction Logo</string>
+    <string name="welcome_title">Meet NEFERTITI AI\nyour intelligent\ncompanion.</string>
     <string name="welcome_description">Use the model that suits you\nthe most. Ask anything you want!</string>
     <string name="get_started">Get Started</string>
     <string name="platform_select_description">Choose the platform you want to use. You can change this later in settings. More platforms to be supported.</string>
@@ -53,7 +53,7 @@
     <string name="gemini_1_5_flash_description">Fast and versatile performance across a diverse variety of tasks.</string>
     <string name="gemini_1_0_pro_description">Natural language tasks, multi-turn text and code chat, and code generation.</string>
     <string name="setup_complete">You’re all set!</string>
-    <string name="setup_complete_description">Let’s start using GPT Mobile!</string>
+    <string name="setup_complete_description">Let’s start using NEFERTITI AI!</string>
     <string name="configured_providers">Configured: %1$s</string>
     <string name="pending_providers">Pending download: %1$s</string>
     <string name="start_chatting">Start chatting</string>
@@ -129,7 +129,7 @@
     <string name="copy_code">Copy Code</string>
     <string name="code">Code</string>
     <string name="retry">Retry</string>
-    <string name="ask_a_question">Ask a question…</string>
+    <string name="ask_a_question">Ask Nefertiti…</string>
     <string name="show_more">Show more</string>
     <string name="show_less">Show less</string>
     <string name="large_text_editor">Large text, %1$d characters</string>
@@ -531,8 +531,8 @@
     <string name="preregistered_client_id_optional">Pre-registered client ID (optional)</string>
     <string name="dynamic_client_registration_hint">Leave blank to use Dynamic Client Registration when advertised.</string>
     <string name="agent_notification_channel">Agent runs</string>
-    <string name="agent_notification_title">GPT Mobile agent is working</string>
-    <string name="agent_completion_notification_title">GPT Mobile agent finished</string>
+    <string name="agent_notification_title">NEFERTITI AI is working</string>
+    <string name="agent_completion_notification_title">NEFERTITI AI finished</string>
     <string name="agent_completion_notification_text">Tap to view the response.</string>
     <string name="cancel_agent_runs">Cancel</string>
     <plurals name="agent_runs_active">
@@ -639,4 +639,7 @@
     <string name="chat_context_timeout">Compaction timed out. The transcript and last valid checkpoint were kept.</string>
     <string name="agent_run_timeout">The response timed out. Partial output was kept.</string>
     <string name="agent_run_save_failed">Could not save this reply.</string>
+    <string name="voice_input_pending">Voice input will be enabled after the Nefertiti voice contract is verified.</string>
+    <string name="live_voice_pending">Record and send a voice message to Nefertiti.</string>
+    <string name="nefertiti_connection">Nefertiti connection</string>
 </resources>

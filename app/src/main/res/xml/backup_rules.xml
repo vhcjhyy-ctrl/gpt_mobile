@@ -4,4 +4,5 @@
     <exclude domain="database" path="chat_v2" />
     <exclude domain="database" path="chat_v2-wal" />
     <exclude domain="database" path="chat_v2-shm" />
+    <exclude domain="sharedpref" path="nefertiti_device_identity.xml" />
 </full-backup-content>

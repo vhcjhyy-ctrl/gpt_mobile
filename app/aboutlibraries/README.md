@@ -2,10 +2,11 @@
 
 AboutLibraries matches the local license JSON by SPDX identifier. Pin the
 license bodies here so GitHub and F-Droid do not fetch them at build time.
-These are the displayed SPDX license texts for
+These are pinned offline texts for
 [Apache-2.0](https://spdx.org/licenses/Apache-2.0.html),
-[BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html), and
-[MIT](https://spdx.org/licenses/MIT.html). They supplement, not replace, any
+[BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html),
+[MIT](https://spdx.org/licenses/MIT.html), and the
+[Bouncy Castle Licence](https://www.bouncycastle.org/licence.html). They supplement, not replace, any
 dependency-specific copyright or NOTICE files shipped with the app.
 
 The BSD-3-Clause entry renders the generic clauses without the SPDX matching
