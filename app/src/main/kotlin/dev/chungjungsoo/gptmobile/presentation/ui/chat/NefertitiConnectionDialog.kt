@@ -48,7 +48,8 @@ fun NefertitiConnectionDialog(
     isDefaultTextMode: Boolean = false,
     canEnableDefaultTextMode: Boolean = true,
     canChangeDefaultTextMode: Boolean = true,
-    onDefaultTextModeChange: (Boolean) -> Unit = {}
+    onDefaultTextModeChange: (Boolean) -> Unit = {},
+    onVoiceTurnCompleted: (String, String) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
     val client = remember(context) { NefertitiRelayClient(context) }
@@ -60,6 +61,7 @@ fun NefertitiConnectionDialog(
     var busy by remember { mutableStateOf(false) }
     var requestStatus by remember { mutableStateOf<String?>(null) }
     val transcript = remember(client) { mutableStateListOf<NefertitiRelayTranscriptEntry>() }
+    var pendingVoiceUserTranscript by remember { mutableStateOf("") }
     var liveBusy by remember { mutableStateOf(false) }
     var liveStatus by remember { mutableStateOf<String?>(null) }
     var callBusy by remember { mutableStateOf(false) }
@@ -89,6 +91,15 @@ fun NefertitiConnectionDialog(
                         },
                         onTranscript = { isUser, text ->
                             transcript.add(NefertitiRelayTranscriptEntry(isUser = isUser, text = text))
+                            if (isUser) {
+                                pendingVoiceUserTranscript = listOf(pendingVoiceUserTranscript, text)
+                                    .filter { it.isNotBlank() }
+                                    .joinToString(" ")
+                            } else {
+                                val userText = pendingVoiceUserTranscript
+                                if (userText.isNotBlank()) onVoiceTurnCompleted(userText, text)
+                                pendingVoiceUserTranscript = ""
+                            }
                         },
                         onStatus = { status -> callStatus = status }
                     )
