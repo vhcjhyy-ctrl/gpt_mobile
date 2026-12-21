@@ -51,11 +51,10 @@ class NefertitiLiveCallController(
         onTranscript: (isUser: Boolean, text: String) -> Unit,
         onStatus: (String) -> Unit
     ) {
-        val connection = client.connectLive(chatId)
         if (appContext.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            connection.close()
             throw NefertitiGatewayException("Microphone permission is required for a live voice session.")
         }
+        val connection = client.connectLive(chatId)
 
         val minimumBuffer = AudioRecord.getMinBufferSize(
             SAMPLE_RATE,
@@ -251,10 +250,6 @@ class NefertitiLiveCallController(
                     turn.started = true
                     startStreamingPlayback(id, turn.source, onStatus)
                     publishStatus(onStatus, "بدأ تشغيل صوت نفرتيتي أثناء وصول الإطارات.")
-                }
-                if (appended && !turn.started) {
-                    turn.started = true
-                    startStreamingPlayback(id, turn.source, onStatus)
                 }
             }
             "turn.end" -> {
