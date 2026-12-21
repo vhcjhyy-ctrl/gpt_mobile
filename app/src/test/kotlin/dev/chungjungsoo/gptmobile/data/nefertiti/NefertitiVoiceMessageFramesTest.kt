@@ -12,7 +12,7 @@ class NefertitiVoiceMessageFramesTest {
 
         val frames = splitPcm16Frames(pcm, frameBytes = 3_200)
 
-        assertEquals(listOf(3_200, 3_200, 600), frames.map(ByteArray::size))
+        assertEquals(listOf(3_200, 3_200, 600), frames.map { it.size })
         assertArrayEquals(pcm, frames.fold(ByteArray(0)) { combined, frame -> combined + frame })
     }
 
