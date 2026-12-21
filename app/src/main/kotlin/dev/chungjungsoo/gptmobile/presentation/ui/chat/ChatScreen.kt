@@ -357,7 +357,7 @@ fun ChatScreen(
                 onFileSelected = { filePath -> chatViewModel.addSelectedFile(filePath) },
                 onFileRemoved = { filePath -> chatViewModel.removeSelectedFile(filePath) },
                 onCancelButtonClick = chatViewModel::cancelActiveRuns,
-                onLiveVoiceClick = { isNefertitiConnectionDialogOpen = true }
+                onVoiceMessageClick = { isNefertitiConnectionDialogOpen = true }
             ) {
                 if (!requestedNotificationPermission &&
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -869,7 +869,7 @@ fun ChatInputBox(
     onFileSelected: (String) -> Unit = {},
     onFileRemoved: (String) -> Unit = {},
     onCancelButtonClick: () -> Unit = {},
-    onLiveVoiceClick: () -> Unit = {},
+    onVoiceMessageClick: () -> Unit = {},
     onSendButtonClick: () -> Unit = {}
 ) {
     val localStyle = LocalTextStyle.current
@@ -959,7 +959,7 @@ fun ChatInputBox(
                 )
                 IconButton(
                     enabled = chatEnabled,
-                    onClick = onLiveVoiceClick
+                    onClick = onVoiceMessageClick
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Mic,
