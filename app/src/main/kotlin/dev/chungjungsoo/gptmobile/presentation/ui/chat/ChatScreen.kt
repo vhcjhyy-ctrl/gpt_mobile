@@ -382,7 +382,7 @@ fun ChatScreen(
             NefertitiConnectionDialog(
                 onDismiss = { isNefertitiConnectionDialogOpen = false },
                 isDefaultTextMode = isNefertitiTextMode,
-                canEnableDefaultTextMode = chatViewModel.enabledPlatformsInChat.size == 1,
+                canEnableDefaultTextMode = chatViewModel.enabledPlatformsInChat.size == 1 && canUseChat,
                 canChangeDefaultTextMode = isIdle,
                 onDefaultTextModeChange = chatViewModel::setNefertitiTextMode
             )
