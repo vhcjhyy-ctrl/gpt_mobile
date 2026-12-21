@@ -1119,6 +1119,7 @@ class ChatViewModel @Inject constructor(
             sendQuestionToNefertiti(questionText, attachments)
             return
         }
+        if (question.text.isBlank() && questionText.isNotBlank()) restoreQueuedQuestion(questionText)
         val message = MessageV2(
             chatId = chatRoomId,
             content = questionText,
@@ -1172,7 +1173,6 @@ class ChatViewModel @Inject constructor(
             _attachmentNotice.value = "تعذر تحديد ملف المنصة لهذه المحادثة."
             return
         }
-        if (question.text.isBlank() && questionText.isNotBlank()) restoreQueuedQuestion(questionText)
         val message = MessageV2(
             chatId = chatRoomId,
             content = questionText,
