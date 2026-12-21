@@ -535,7 +535,7 @@ private fun ChatMessagePair(
     val isCurrentPlatformLoading =
         loadingStates.getOrElse(platformIndexState) { ChatViewModel.LoadingState.Idle } == ChatViewModel.LoadingState.Loading
     val canEdit = canUseChat && isIdle
-    val canRetry = canUseChat && isActiveMessage && !isCurrentPlatformLoading
+    val canRetry = canUseChat && isActiveMessage && !isCurrentPlatformLoading && agentRun?.providerSnapshot != "NEFERTITI"
     val isError = agentRun?.status == AgentRunStatus.FAILED && isAssistantErrorMessage(assistantContent)
 
     Column(modifier = Modifier.fillMaxWidth()) {
