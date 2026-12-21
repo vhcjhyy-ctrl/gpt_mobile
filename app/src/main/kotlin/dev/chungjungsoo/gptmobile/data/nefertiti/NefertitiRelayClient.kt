@@ -277,8 +277,9 @@ internal object NefertitiEd25519 {
 
     fun verifyRawPublicKey(rawPublicKey: ByteArray, message: ByteArray, signatureBytes: ByteArray): Boolean {
         require(rawPublicKey.size == 32) { "Ed25519 public key must be exactly 32 bytes." }
+        // RFC 8410 Ed25519 SubjectPublicKeyInfo algorithm identifier.
         val algorithm = org.bouncycastle.asn1.x509.AlgorithmIdentifier(
-            org.bouncycastle.asn1.edec.EdECObjectIdentifiers.id_Ed25519
+            org.bouncycastle.asn1.ASN1ObjectIdentifier("1.3.101.112")
         )
         val encoded = org.bouncycastle.asn1.x509.SubjectPublicKeyInfo(algorithm, rawPublicKey).encoded
         val publicKey = java.security.KeyFactory.getInstance("Ed25519", provider())
