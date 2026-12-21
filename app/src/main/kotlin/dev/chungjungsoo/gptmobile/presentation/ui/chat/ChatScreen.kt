@@ -958,26 +958,10 @@ fun ChatInputBox(
                 )
                 IconButton(
                     enabled = chatEnabled,
-                    onClick = {
-                        Toast.makeText(
-                            context,
-                            context.getString(R.string.voice_input_pending),
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Mic,
-                        contentDescription = stringResource(R.string.voice_input_pending),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                IconButton(
-                    enabled = chatEnabled,
                     onClick = onLiveVoiceClick
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.GraphicEq,
+                        imageVector = Icons.Filled.Mic,
                         contentDescription = stringResource(R.string.live_voice_pending),
                         tint = MaterialTheme.colorScheme.primary
                     )
