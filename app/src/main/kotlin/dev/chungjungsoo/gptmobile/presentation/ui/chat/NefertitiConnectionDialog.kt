@@ -27,7 +27,6 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -205,7 +204,7 @@ fun NefertitiConnectionDialog(
                     modifier = Modifier.padding(top = 6.dp)
                 )
                 Text(
-                    "يتطلب هذا المسار اختيار منصة واحدة في المحادثة، ولا يدعم إرسال المرفقات بعد. المكالمات الصوتية لها زر مستقل.",
+                    "يتطلب هذا المسار اختيار منصة واحدة في المحادثة، ولا يدعم إرسال المرفقات بعد. الرسائل الصوتية تُرسل بعد إيقاف التسجيل.",
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
                 )
