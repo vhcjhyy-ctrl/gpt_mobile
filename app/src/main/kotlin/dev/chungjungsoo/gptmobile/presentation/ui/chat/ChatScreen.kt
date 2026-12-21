@@ -357,7 +357,13 @@ fun ChatScreen(
                 onFileSelected = { filePath -> chatViewModel.addSelectedFile(filePath) },
                 onFileRemoved = { filePath -> chatViewModel.removeSelectedFile(filePath) },
                 onCancelButtonClick = chatViewModel::cancelActiveRuns,
-                onVoiceMessageClick = { isNefertitiConnectionDialogOpen = true }
+                onVoiceMessageClick = {
+                    if (chatRoom.id < 0) {
+                        Toast.makeText(context, "جارٍ تجهيز المحادثة. حاول مرة أخرى بعد لحظة.", Toast.LENGTH_SHORT).show()
+                    } else {
+                        isNefertitiConnectionDialogOpen = true
+                    }
+                }
             ) {
                 if (!requestedNotificationPermission &&
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
