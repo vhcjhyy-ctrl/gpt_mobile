@@ -1,6 +1,8 @@
 package dev.chungjungsoo.gptmobile.data.nefertiti
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaDataSource
@@ -50,6 +52,11 @@ class NefertitiLiveCallController(
         onStatus: (String) -> Unit
     ) {
         val connection = client.connectLive(chatId)
+        if (appContext.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            connection.close()
+            throw NefertitiGatewayException("Microphone permission is required for a live voice session.")
+        }
+
         val minimumBuffer = AudioRecord.getMinBufferSize(
             SAMPLE_RATE,
             AudioFormat.CHANNEL_IN_MONO,
@@ -60,13 +67,18 @@ class NefertitiLiveCallController(
             throw NefertitiGatewayException("This device cannot initialize 16 kHz mono audio capture.")
         }
 
-        val recorder = AudioRecord(
-            MediaRecorder.AudioSource.VOICE_RECOGNITION,
-            SAMPLE_RATE,
-            AudioFormat.CHANNEL_IN_MONO,
-            AudioFormat.ENCODING_PCM_16BIT,
-            maxOf(minimumBuffer, FRAME_BYTES * 4)
-        )
+        val recorder = try {
+            AudioRecord(
+                MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                SAMPLE_RATE,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,
+                maxOf(minimumBuffer, FRAME_BYTES * 4)
+            )
+        } catch (error: SecurityException) {
+            connection.close()
+            throw NefertitiGatewayException("Microphone permission was revoked before capture started.", error)
+        }
         if (recorder.state != AudioRecord.STATE_INITIALIZED) {
             recorder.release()
             connection.close()
@@ -75,7 +87,11 @@ class NefertitiLiveCallController(
 
         val awaitingResponseId = AtomicReference<String?>(null)
         try {
-            recorder.startRecording()
+            try {
+                recorder.startRecording()
+            } catch (error: SecurityException) {
+                throw NefertitiGatewayException("Microphone permission is no longer available.", error)
+            }
             publishStatus(onStatus, "اتصلت القناة الحية. تحدث الآن؛ تُرسل الجملة بعد توقف قصير.")
             coroutineScope {
                 val receiverJob = launch {
