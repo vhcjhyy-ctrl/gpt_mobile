@@ -197,7 +197,13 @@ class ChatViewModel @Inject constructor(
     val isNefertitiTextMode = _isNefertitiTextMode.asStateFlow()
 
     fun setNefertitiTextMode(enabled: Boolean) {
-        runCatching { nefertitiPreferences.edit().putBoolean("use_nefertiti_for_text", enabled).apply() }
+        val saveResult = runCatching {
+            nefertitiPreferences.edit().putBoolean("use_nefertiti_for_text", enabled).apply()
+        }
+        if (saveResult.isFailure) {
+            _attachmentNotice.value = "تعذر حفظ إعداد وضع نفرتيتي."
+            return
+        }
         _isNefertitiTextMode.value = enabled
         _attachmentNotice.value = if (enabled) {
             "تم تفعيل وضع نفرتيتي للنصوص. يتطلب محادثة بمنصة واحدة ولا يدعم المرفقات حاليًا."
