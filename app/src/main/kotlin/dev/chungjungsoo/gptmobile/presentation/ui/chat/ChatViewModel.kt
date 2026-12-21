@@ -1160,6 +1160,11 @@ class ChatViewModel @Inject constructor(
 
     private fun sendQuestionToNefertiti(questionText: String, attachments: List<ChatAttachmentDraft>) {
         if (question.text.isBlank() && questionText.isNotBlank()) restoreQueuedQuestion(questionText)
+        if (_chatRoom.value.id < 0) {
+            _loadingStates.update { List(enabledPlatformsInChat.size) { LoadingState.Idle } }
+            _attachmentNotice.value = "المحادثة لا تزال تتهيأ. أعد الإرسال بعد اكتمال فتحها."
+            return
+        }
         if (enabledPlatformsInChat.size != 1) {
             _loadingStates.update { List(enabledPlatformsInChat.size) { LoadingState.Idle } }
             _attachmentNotice.value = "وضع نفرتيتي الحالي يتطلب اختيار منصة واحدة فقط في هذه المحادثة."
