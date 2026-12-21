@@ -89,8 +89,8 @@ fun NefertitiConnectionDialog(
                                     .filter { it.isNotBlank() }
                                     .joinToString(" ")
                             } else {
-                                val userText = pendingVoiceUserTranscript
-                                if (userText.isNotBlank()) onVoiceTurnCompleted(userText, text)
+                                val userText = pendingVoiceUserTranscript.ifBlank { "رسالة صوتية" }
+                                onVoiceTurnCompleted(userText, text)
                                 pendingVoiceUserTranscript = ""
                             }
                         },
