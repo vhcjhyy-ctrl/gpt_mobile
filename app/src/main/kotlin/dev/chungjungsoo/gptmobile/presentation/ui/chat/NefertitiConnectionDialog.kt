@@ -16,9 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -57,13 +55,8 @@ fun NefertitiConnectionDialog(
         runCatching { client.provisioningInfo() }
     }
     val provisioningInfo: NefertitiProvisioningInfo? = provisioningResult.getOrNull()
-    var draft by rememberSaveable { mutableStateOf("مرحبًا نفرتيتي، اختبري اتصال التطبيق.") }
-    var busy by remember { mutableStateOf(false) }
-    var requestStatus by remember { mutableStateOf<String?>(null) }
     val transcript = remember(client) { mutableStateListOf<NefertitiRelayTranscriptEntry>() }
     var pendingVoiceUserTranscript by remember { mutableStateOf("") }
-    var liveBusy by remember { mutableStateOf(false) }
-    var liveStatus by remember { mutableStateOf<String?>(null) }
     var callBusy by remember { mutableStateOf(false) }
     var recordingVoice by remember { mutableStateOf(false) }
     var callStatus by remember { mutableStateOf<String?>(null) }
@@ -187,7 +180,6 @@ fun NefertitiConnectionDialog(
                         .fillMaxWidth()
                         .padding(top = 16.dp),
                     enabled = provisioningInfo != null &&
-                        !busy &&
                         !callBusy &&
                         canChangeDefaultTextMode &&
                         (isDefaultTextMode || canEnableDefaultTextMode),
@@ -217,64 +209,6 @@ fun NefertitiConnectionDialog(
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
                 )
-                Text(
-                    "محادثة نصية عبر بوابة نفرتيتي",
-                    style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.padding(top = 18.dp, bottom = 6.dp)
-                )
-                OutlinedTextField(
-                    value = draft,
-                    onValueChange = { draft = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 2,
-                    maxLines = 4,
-                    label = { Text("رسالة الاختبار") },
-                    enabled = !busy
-                )
-                Button(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 10.dp),
-                    enabled = !busy && !callBusy && provisioningInfo != null && draft.isNotBlank(),
-                    onClick = {
-                        val submittedText = draft.trim()
-                        val chatId = "android-${provisioningInfo?.deviceId.orEmpty()}"
-                        transcript.add(NefertitiRelayTranscriptEntry(isUser = true, text = submittedText))
-                        draft = ""
-                        busy = true
-                        failure = null
-                        requestStatus = "جارٍ إرسال الرسالة إلى بوابة نفرتيتي…"
-                        scope.launch {
-                            try {
-                                val result = client.sendText(
-                                    chatId = chatId,
-                                    text = submittedText,
-                                    onQueued = { requestId ->
-                                        requestStatus = "تم قبول الطلب: $requestId. أنتظر رد المحرك…"
-                                    }
-                                )
-                                transcript.add(NefertitiRelayTranscriptEntry(isUser = false, text = result.reply))
-                                requestStatus = "اكتمل الاتصال بنجاح."
-                            } catch (error: Exception) {
-                                failure = error.message ?: "تعذر إكمال الاتصال."
-                                requestStatus = "فشل الاتصال. تحقق من تسجيل الجهاز وتشغيل المحرك."
-                            } finally {
-                                busy = false
-                            }
-                        }
-                    }
-                ) {
-                    if (busy) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.padding(end = 8.dp),
-                            strokeWidth = 2.dp
-                        )
-                    }
-                    Text(if (busy) "جارٍ الاتصال…" else "إرسال اختبار")
-                }
-                requestStatus?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
-                }
                 transcript.forEach { entry ->
                     Text(
                         if (entry.isUser) "أنت" else "نفرتيتي",
@@ -283,44 +217,12 @@ fun NefertitiConnectionDialog(
                     )
                     Text(entry.text, style = MaterialTheme.typography.bodyMedium)
                 }
-                failure?.takeIf { provisioningInfo != null }?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
-                }
-
-                Button(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 14.dp),
-                    enabled = !busy && !liveBusy && !callBusy && provisioningInfo != null,
-                    onClick = {
-                        liveBusy = true
-                        liveStatus = "جارٍ التحقق من مصافحة WebSocket…"
-                        scope.launch {
-                            var connection: dev.chungjungsoo.gptmobile.data.nefertiti.NefertitiLiveConnection? = null
-                            try {
-                                val chatId = "android-${provisioningInfo?.deviceId.orEmpty()}"
-                                connection = client.connectLive(chatId)
-                                liveStatus = "تمت مصافحة القناة الحية بنجاح."
-                            } catch (error: Exception) {
-                                liveStatus = "فشل اتصال القناة الحية: ${error.message ?: "خطأ غير معروف"}"
-                            } finally {
-                                runCatching { connection?.close() }
-                                liveBusy = false
-                            }
-                        }
-                    }
-                ) {
-                    Text(if (liveBusy) "جارٍ اختبار القناة…" else "اختبار WebSocket Relay")
-                }
-                liveStatus?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
-                }
 
                 Button(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 10.dp),
-                    enabled = provisioningInfo != null && !liveBusy && !busy && (!callBusy || recordingVoice),
+                    enabled = provisioningInfo != null && (!callBusy || recordingVoice),
                     onClick = {
                         if (recordingVoice) {
                             stopVoiceRecording.set(true)
