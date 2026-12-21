@@ -1119,7 +1119,6 @@ class ChatViewModel @Inject constructor(
             sendQuestionToNefertiti(questionText, attachments)
             return
         }
-        if (question.text.isBlank() && questionText.isNotBlank()) restoreQueuedQuestion(questionText)
         val message = MessageV2(
             chatId = chatRoomId,
             content = questionText,
@@ -1158,8 +1157,8 @@ class ChatViewModel @Inject constructor(
         job.start()
     }
 
-
     private fun sendQuestionToNefertiti(questionText: String, attachments: List<ChatAttachmentDraft>) {
+        if (question.text.isBlank() && questionText.isNotBlank()) restoreQueuedQuestion(questionText)
         if (enabledPlatformsInChat.size != 1) {
             _attachmentNotice.value = "وضع نفرتيتي الحالي يتطلب اختيار منصة واحدة فقط في هذه المحادثة."
             return
@@ -1205,6 +1204,8 @@ class ChatViewModel @Inject constructor(
                             buildAssistantErrorContent("", "تم إيقاف طلب نفرتيتي."),
                             "تم إيقاف طلب نفرتيتي."
                         )
+                    }.onFailure { finalizationError ->
+                        _attachmentNotice.value = finalizationError.message ?: "تعذر حفظ حالة إيقاف نفرتيتي."
                     }
                 } else {
                     onSendCancelled(send)
