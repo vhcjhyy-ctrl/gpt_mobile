@@ -186,13 +186,17 @@ class ChatViewModel @Inject constructor(
     private val _attachmentNotice = MutableStateFlow<String?>(null)
     val attachmentNotice = _attachmentNotice.asStateFlow()
 
-    private val nefertitiPreferences = context.getSharedPreferences("nefertiti_chat_preferences", Context.MODE_PRIVATE)
-    private val nefertitiRelayClient = NefertitiRelayClient(context)
-    private val _isNefertitiTextMode = MutableStateFlow(nefertitiPreferences.getBoolean("use_nefertiti_for_text", false))
+    private val nefertitiPreferences by lazy {
+        context.getSharedPreferences("nefertiti_chat_preferences", Context.MODE_PRIVATE)
+    }
+    private val nefertitiRelayClient = lazy { NefertitiRelayClient(context) }
+    private val _isNefertitiTextMode = MutableStateFlow(
+        runCatching { nefertitiPreferences.getBoolean("use_nefertiti_for_text", false) }.getOrDefault(false)
+    )
     val isNefertitiTextMode = _isNefertitiTextMode.asStateFlow()
 
     fun setNefertitiTextMode(enabled: Boolean) {
-        nefertitiPreferences.edit().putBoolean("use_nefertiti_for_text", enabled).apply()
+        runCatching { nefertitiPreferences.edit().putBoolean("use_nefertiti_for_text", enabled).apply() }
         _isNefertitiTextMode.value = enabled
         _attachmentNotice.value = if (enabled) {
             "تم تفعيل وضع نفرتيتي للنصوص. يتطلب محادثة بمنصة واحدة ولا يدعم المرفقات حاليًا."
@@ -263,6 +267,7 @@ class ChatViewModel @Inject constructor(
         var runsFinished = false
         var turnSeen = false
         var startedAt: Long = 0L
+        var isNefertiti: Boolean = false
 
         // Set when finishing never-started runs could not be written; the next stop tap retries it.
         var unfinishedStatus: String? = null
@@ -316,7 +321,7 @@ class ChatViewModel @Inject constructor(
     }
 
     fun cancelActiveRuns() {
-        if (_isNefertitiTextMode.value && activeSend != null) {
+        if (activeSend?.isNefertiti == true) {
             contextOperationJob?.cancel()
             return
         }
@@ -357,7 +362,7 @@ class ChatViewModel @Inject constructor(
 
     override fun onCleared() {
         AttachmentPayloadCache.clear()
-        nefertitiRelayClient.close()
+        if (nefertitiRelayClient.isInitialized()) nefertitiRelayClient.value.close()
         super.onCleared()
     }
 
@@ -1180,6 +1185,7 @@ class ChatViewModel @Inject constructor(
             attachments = emptyList(),
             runIds = mapOf(profileUid to UUID.randomUUID().toString())
         )
+        send.isNefertiti = true
         activeSend = send
         _isContextBusy.value = true
         addMessage(message)
@@ -1235,7 +1241,7 @@ class ChatViewModel @Inject constructor(
         val timestamp = send.message.createdAt
         val chatRoom = _chatRoom.value.copy(
             title = if (_chatRoom.value.id == 0) {
-                send.message.content.replace('\\n', ' ').take(50)
+                send.message.content.replace('\n', ' ').take(50)
             } else {
                 _chatRoom.value.title
             },
@@ -1274,10 +1280,10 @@ class ChatViewModel @Inject constructor(
         send.startedAt = startedAt
         send.stage = SendStage.STARTED
 
-        val deviceId = nefertitiRelayClient.provisioningInfo().deviceId
+        val deviceId = nefertitiRelayClient.value.provisioningInfo().deviceId
         val gatewayChatId = "android-" + deviceId + "-" + persisted.chatRoom.id
         val result = withContext(Dispatchers.IO) {
-            nefertitiRelayClient.sendText(
+            nefertitiRelayClient.value.sendText(
                 chatId = gatewayChatId,
                 text = send.message.content
             )
