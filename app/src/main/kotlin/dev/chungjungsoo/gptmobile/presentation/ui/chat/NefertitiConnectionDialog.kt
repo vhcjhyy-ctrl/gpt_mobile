@@ -107,7 +107,7 @@ fun NefertitiConnectionDialog(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) {
-            startLiveCall()
+            startVoiceMessage()
         } else {
             callStatus = "إذن الميكروفون مطلوب لتسجيل الرسالة الصوتية."
         }
@@ -115,6 +115,7 @@ fun NefertitiConnectionDialog(
 
     DisposableEffect(client) {
         onDispose {
+            stopVoiceRecording.set(true)
             currentLiveCallJob?.cancel()
             liveCallController.release()
             client.close()
