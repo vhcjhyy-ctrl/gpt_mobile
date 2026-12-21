@@ -57,6 +57,7 @@ fun NefertitiConnectionDialog(
     val provisioningInfo: NefertitiProvisioningInfo? = provisioningResult.getOrNull()
     val transcript = remember(client) { mutableStateListOf<NefertitiRelayTranscriptEntry>() }
     var pendingVoiceUserTranscript by remember { mutableStateOf("") }
+    var voiceTurnSaved by remember { mutableStateOf(false) }
     var callBusy by remember { mutableStateOf(false) }
     var recordingVoice by remember { mutableStateOf(false) }
     var callStatus by remember { mutableStateOf<String?>(null) }
@@ -71,6 +72,8 @@ fun NefertitiConnectionDialog(
         } else {
             callBusy = true
             recordingVoice = true
+            voiceTurnSaved = false
+            pendingVoiceUserTranscript = ""
             stopVoiceRecording.set(false)
             callStatus = "جارٍ تسجيل الرسالة الصوتية…"
             liveCallJob = scope.launch {
@@ -91,6 +94,17 @@ fun NefertitiConnectionDialog(
                             } else {
                                 val userText = pendingVoiceUserTranscript.ifBlank { "رسالة صوتية" }
                                 onVoiceTurnCompleted(userText, text)
+                                voiceTurnSaved = true
+                                pendingVoiceUserTranscript = ""
+                            }
+                        },
+                        onTurnEnded = {
+                            if (!voiceTurnSaved) {
+                                onVoiceTurnCompleted(
+                                    pendingVoiceUserTranscript.ifBlank { "رسالة صوتية" },
+                                    "رد صوتي من نفرتيتي"
+                                )
+                                voiceTurnSaved = true
                                 pendingVoiceUserTranscript = ""
                             }
                         },
