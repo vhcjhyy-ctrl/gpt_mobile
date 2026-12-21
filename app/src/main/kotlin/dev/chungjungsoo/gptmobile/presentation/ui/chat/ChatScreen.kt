@@ -385,7 +385,8 @@ fun ChatScreen(
                 canEnableDefaultTextMode = chatViewModel.enabledPlatformsInChat.size == 1 && canUseChat,
                 canChangeDefaultTextMode = isIdle,
                 onDefaultTextModeChange = chatViewModel::setNefertitiTextMode,
-                onVoiceTurnCompleted = chatViewModel::saveNefertitiVoiceTurn
+                onVoiceTurnCompleted = chatViewModel::saveNefertitiVoiceTurn,
+                conversationId = chatRoom.id.toString()
             )
         }
 
