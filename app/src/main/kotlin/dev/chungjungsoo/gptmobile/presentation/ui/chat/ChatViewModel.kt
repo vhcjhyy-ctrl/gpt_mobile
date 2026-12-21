@@ -1161,15 +1161,18 @@ class ChatViewModel @Inject constructor(
     private fun sendQuestionToNefertiti(questionText: String, attachments: List<ChatAttachmentDraft>) {
         if (question.text.isBlank() && questionText.isNotBlank()) restoreQueuedQuestion(questionText)
         if (enabledPlatformsInChat.size != 1) {
+            _loadingStates.update { List(enabledPlatformsInChat.size) { LoadingState.Idle } }
             _attachmentNotice.value = "وضع نفرتيتي الحالي يتطلب اختيار منصة واحدة فقط في هذه المحادثة."
             return
         }
         if (attachments.isNotEmpty()) {
+            _loadingStates.update { List(enabledPlatformsInChat.size) { LoadingState.Idle } }
             _attachmentNotice.value = "إرسال المرفقات إلى بوابة نفرتيتي غير مدعوم بعد. أزل المرفقات أو أوقف وضع نفرتيتي."
             return
         }
         val profileUid = enabledPlatformsInChat.single()
         if (profileUid.isBlank()) {
+            _loadingStates.update { List(enabledPlatformsInChat.size) { LoadingState.Idle } }
             _attachmentNotice.value = "تعذر تحديد ملف المنصة لهذه المحادثة."
             return
         }
