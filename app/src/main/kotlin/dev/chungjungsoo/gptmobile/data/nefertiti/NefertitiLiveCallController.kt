@@ -72,6 +72,7 @@ class NefertitiLiveCallController(
 
         val connection = client.connectLive(chatId)
         val requestId = "u-" + UUID.randomUUID().toString()
+        val awaitingResponseId = AtomicReference<String?>(requestId)
         var responseEnded = false
         try {
             var offset = 0
@@ -96,14 +97,14 @@ class NefertitiLiveCallController(
                         ?: throw NefertitiGatewayException("أُغلقت قناة نفرتيتي قبل اكتمال الرد.")
                     val type = event.string("type")
                     if (type == "error") {
-                        handleEvent(event, AtomicReference(requestId), onTranscript, onStatus)
+                        handleEvent(event, awaitingResponseId, onTranscript, onStatus)
                         throw NefertitiGatewayException(
                             event.string("message") ?: event.string("code") ?: "تعذر على نفرتيتي معالجة الرسالة الصوتية."
                         )
                     }
                     handleEvent(
                         event = event,
-                        awaitingResponseId = AtomicReference(requestId),
+                        awaitingResponseId = awaitingResponseId,
                         onTranscript = onTranscript,
                         onStatus = onStatus
                     )
