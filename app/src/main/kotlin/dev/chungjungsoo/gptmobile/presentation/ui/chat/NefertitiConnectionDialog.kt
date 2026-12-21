@@ -45,6 +45,8 @@ import kotlinx.coroutines.launch
 fun NefertitiConnectionDialog(
     onDismiss: () -> Unit,
     isDefaultTextMode: Boolean = false,
+    canEnableDefaultTextMode: Boolean = true,
+    canChangeDefaultTextMode: Boolean = true,
     onDefaultTextModeChange: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -159,7 +161,11 @@ fun NefertitiConnectionDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 16.dp),
-                    enabled = provisioningInfo != null && !busy && !callBusy,
+                    enabled = provisioningInfo != null &&
+                        !busy &&
+                        !callBusy &&
+                        canChangeDefaultTextMode &&
+                        (isDefaultTextMode || canEnableDefaultTextMode),
                     onClick = { onDefaultTextModeChange(!isDefaultTextMode) }
                 ) {
                     Text(
@@ -173,6 +179,8 @@ fun NefertitiConnectionDialog(
                 Text(
                     if (isDefaultTextMode) {
                         "وضع نفرتيتي مفعّل: تُرسل الرسائل النصية من مربع المحادثة الرئيسي إلى بوابة نفرتيتي."
+                    } else if (!canEnableDefaultTextMode) {
+                        "لتفعيل هذا المسار، اختر منصة واحدة فقط في هذه المحادثة."
                     } else {
                         "يمكن جعل بوابة نفرتيتي مسار الإرسال النصي في المحادثة الرئيسية."
                     },
