@@ -155,6 +155,7 @@ fun ChatScreen(
     val attachmentNotice by chatViewModel.attachmentNotice.collectAsStateWithLifecycle()
     val needsLocalNetworkAccess by chatViewModel.needsLocalNetworkAccess.collectAsStateWithLifecycle()
     val appEnabledPlatforms by chatViewModel.enabledPlatformsInApp.collectAsStateWithLifecycle()
+    val isNefertitiTextMode by chatViewModel.isNefertitiTextMode.collectAsStateWithLifecycle()
     val appAllPlatforms by chatViewModel.platformsInApp.collectAsStateWithLifecycle()
     val chatPlatformModels by chatViewModel.chatPlatformModels.collectAsStateWithLifecycle()
     val downloadedLocalModels by chatViewModel.downloadedLocalModels.collectAsStateWithLifecycle()
@@ -342,6 +343,7 @@ fun ChatScreen(
             }
             ChatInputBox(
                 inputState = chatViewModel.question,
+                isNefertitiTextMode = isNefertitiTextMode,
                 chatEnabled = canUseChat,
                 sendButtonEnabled = isIdle,
                 isRunning = !isIdle,
@@ -377,7 +379,11 @@ fun ChatScreen(
         }
 
         if (isNefertitiConnectionDialogOpen) {
-            NefertitiConnectionDialog(onDismiss = { isNefertitiConnectionDialogOpen = false })
+            NefertitiConnectionDialog(
+                onDismiss = { isNefertitiConnectionDialogOpen = false },
+                isDefaultTextMode = isNefertitiTextMode,
+                onDefaultTextModeChange = chatViewModel::setNefertitiTextMode
+            )
         }
 
         if (isChatTitleDialogOpen) {
@@ -849,6 +855,7 @@ private fun Context.toolTraceLabels(): ToolTraceLabels = ToolTraceLabels(
 @Composable
 fun ChatInputBox(
     inputState: TextFieldState = rememberTextFieldState(),
+    isNefertitiTextMode: Boolean = false,
     chatEnabled: Boolean = true,
     sendButtonEnabled: Boolean = true,
     isRunning: Boolean = false,
@@ -890,6 +897,14 @@ fun ChatInputBox(
         shadowElevation = 1.dp
     ) {
         Column {
+            if (isNefertitiTextMode) {
+                Text(
+                    "وضع نفرتيتي النصي مفعّل",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 18.dp, top = 6.dp)
+                )
+            }
             thinkingEffortState?.let { state ->
                 ThinkingEffortControl(
                     state = state,
@@ -931,7 +946,7 @@ fun ChatInputBox(
                         Text(
                             modifier = Modifier.alpha(0.38f),
                             text = if (chatEnabled) {
-                                stringResource(R.string.ask_a_question)
+                                if (isNefertitiTextMode) "اكتب رسالتك إلى نفرتيتي…" else stringResource(R.string.ask_a_question)
                             } else {
                                 stringResource(R.string.some_platforms_disabled)
                             }
