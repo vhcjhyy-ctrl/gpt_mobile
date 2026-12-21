@@ -53,6 +53,7 @@ class NefertitiLiveCallController(
         shouldStopRecording: () -> Boolean,
         onRecordingStopped: () -> Unit,
         onTranscript: (isUser: Boolean, text: String) -> Unit,
+        onTurnEnded: () -> Unit,
         onStatus: (String) -> Unit
     ) {
         if (appContext.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -97,7 +98,12 @@ class NefertitiLiveCallController(
                         onTranscript = onTranscript,
                         onStatus = onStatus
                     )
-                    if (type == "turn.end" || type == "turn.aborted") {
+                    if (type == "turn.end") {
+                        withContext(Dispatchers.Main.immediate) { onTurnEnded() }
+                        responseEnded = true
+                        break
+                    }
+                    if (type == "turn.aborted") {
                         responseEnded = true
                         break
                     }
