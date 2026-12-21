@@ -38,6 +38,7 @@ import androidx.core.content.ContextCompat
 import dev.chungjungsoo.gptmobile.data.nefertiti.NefertitiProvisioningInfo
 import dev.chungjungsoo.gptmobile.data.nefertiti.NefertitiLiveCallController
 import dev.chungjungsoo.gptmobile.data.nefertiti.NefertitiRelayClient
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -62,29 +63,39 @@ fun NefertitiConnectionDialog(
     var liveBusy by remember { mutableStateOf(false) }
     var liveStatus by remember { mutableStateOf<String?>(null) }
     var callBusy by remember { mutableStateOf(false) }
+    var recordingVoice by remember { mutableStateOf(false) }
     var callStatus by remember { mutableStateOf<String?>(null) }
     var liveCallJob by remember { mutableStateOf<Job?>(null) }
+    val stopVoiceRecording = remember { AtomicBoolean(false) }
     val scope = rememberCoroutineScope()
     val liveCallController = remember(context, client) { NefertitiLiveCallController(context, client) }
-    val startLiveCall: () -> Unit = {
+    val startVoiceMessage: () -> Unit = {
         val info = provisioningInfo
         if (info == null) {
             callStatus = "أنشئ هوية الجهاز أولًا."
         } else {
             callBusy = true
-            callStatus = "جارٍ فتح القناة الحية…"
+            recordingVoice = true
+            stopVoiceRecording.set(false)
+            callStatus = "جارٍ تسجيل الرسالة الصوتية…"
             liveCallJob = scope.launch {
                 try {
-                    liveCallController.run(
+                    liveCallController.sendVoiceMessage(
                         chatId = "android-${info.deviceId}",
+                        shouldStopRecording = { stopVoiceRecording.get() },
+                        onRecordingStopped = {
+                            recordingVoice = false
+                            callStatus = "تم التسجيل. جارٍ إرسال الرسالة وانتظار رد نفرتيتي…"
+                        },
                         onTranscript = { isUser, text ->
                             transcript.add(NefertitiRelayTranscriptEntry(isUser = isUser, text = text))
                         },
                         onStatus = { status -> callStatus = status }
                     )
                 } catch (error: Exception) {
-                    callStatus = error.message ?: "انتهت المكالمة بسبب خطأ."
+                    callStatus = error.message ?: "تعذر إرسال الرسالة الصوتية."
                 } finally {
+                    recordingVoice = false
                     callBusy = false
                     liveCallJob = null
                 }
@@ -98,13 +109,14 @@ fun NefertitiConnectionDialog(
         if (granted) {
             startLiveCall()
         } else {
-            callStatus = "إذن الميكروفون مطلوب لاستخدام المكالمة الصوتية."
+            callStatus = "إذن الميكروفون مطلوب لتسجيل الرسالة الصوتية."
         }
     }
 
     DisposableEffect(client) {
         onDispose {
             currentLiveCallJob?.cancel()
+            liveCallController.release()
             client.close()
         }
     }
@@ -112,6 +124,7 @@ fun NefertitiConnectionDialog(
 
     AlertDialog(
         onDismissRequest = {
+            stopVoiceRecording.set(true)
             liveCallJob?.cancel()
             onDismiss()
         },
@@ -295,22 +308,29 @@ fun NefertitiConnectionDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 10.dp),
-                    enabled = provisioningInfo != null && !liveBusy && !busy,
+                    enabled = provisioningInfo != null && !liveBusy && !busy && (!callBusy || recordingVoice),
                     onClick = {
-                        if (callBusy) {
-                            liveCallJob?.cancel()
-                            callStatus = "جارٍ إنهاء المكالمة…"
-                        } else if (
+                        if (recordingVoice) {
+                            stopVoiceRecording.set(true)
+                            recordingVoice = false
+                            callStatus = "جارٍ إنهاء التسجيل وإرسال الرسالة الصوتية…"
+                        } else if (!callBusy && (
                             ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
-                            PackageManager.PERMISSION_GRANTED
-                        ) {
-                            startLiveCall()
-                        } else {
+                                PackageManager.PERMISSION_GRANTED
+                        )) {
+                            startVoiceMessage()
+                        } else if (!callBusy) {
                             microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                         }
                     }
                 ) {
-                    Text(if (callBusy) "إنهاء المكالمة" else "بدء مكالمة صوتية")
+                    Text(
+                        when {
+                            recordingVoice -> "إيقاف التسجيل وإرسال"
+                            callBusy -> "جارٍ إرسال الرسالة الصوتية…"
+                            else -> "تسجيل رسالة صوتية"
+                        }
+                    )
                 }
                 callStatus?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
@@ -319,6 +339,7 @@ fun NefertitiConnectionDialog(
         },
         confirmButton = {
             TextButton(onClick = {
+                stopVoiceRecording.set(true)
                 liveCallJob?.cancel()
                 onDismiss()
             }) { Text("إغلاق") }
