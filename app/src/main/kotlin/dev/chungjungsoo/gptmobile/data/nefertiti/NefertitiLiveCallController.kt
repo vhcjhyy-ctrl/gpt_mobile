@@ -12,6 +12,7 @@ import android.util.Base64
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.TreeMap
+import java.util.concurrent.ConcurrentHashMap
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantLock
@@ -37,7 +38,7 @@ class NefertitiLiveCallController(
     private val client: NefertitiRelayClient
 ) {
     private val appContext = context.applicationContext
-    private val audioStreams = HashMap<String, Mp3TurnBuffer>()
+    private val audioStreams = ConcurrentHashMap<String, Mp3TurnBuffer>()
     private var mediaPlayer: MediaPlayer? = null
     private var activeSource: GrowingMp3DataSource? = null
     private var activePlaybackRequestId: String? = null
